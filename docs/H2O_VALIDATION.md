@@ -1,6 +1,6 @@
 # H₂O 模型与真实数据对比验证报告
 
-> 项目：`pylab-science` 0.6.5 ｜ 作者：jinhao mo ｜ 许可证：MIT
+> 项目：`pylab-science` 0.6.6 ｜ 作者：jinhao mo ｜ 许可证：MIT
 > 被测模块：`pylab.research.h2o` ｜ 验证模块：`pylab.research.h2o_validation`
 
 ## 1. 验证结论摘要

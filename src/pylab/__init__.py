@@ -1,6 +1,6 @@
 """pylab：集成 NumPy、SciPy、Matplotlib 与物理化学生态的第三方科学计算库。"""  # 模块文档字符串
 
-__version__ = "0.6.5"  # 包版本号（置顶以避免 cli 子模块导入时发生循环引用）
+__version__ = "0.6.6"  # 包版本号（置顶以避免 cli 子模块导入时发生循环引用）
 
 from . import adapters, calculus, cli, compat, core, data, io, kinetics, linalg, ode, plotting, research, signal, spectroscopy, structure, thermo  # 导入全部子包命名空间
 from .core import (  # 导入核心层受控符号

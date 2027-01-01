@@ -27,19 +27,47 @@ class Reaction:  # 基元反应定义
     Robertson 基准中的 2B→C 项），可用计量 ``{"B": -1, "C": 1}`` 配
     ``order={"B": 2}`` 与文献 k 值直接表达。直接照搬文献 k 值而不核对
     口径，会构造出速率快一倍或含义完全不同的体系。
-    """  # 类文档字符串（含速率约定说明）
+
+    注意：第 4 个位置参数是 ``order``（速率级数），**不是产物计量**。
+    产物计量必须写在 ``stoichiometry``（正值），或用关键字
+    ``products={"B": 1}`` 传入；若把产物计量误传到 ``order``，构造期会
+    抛 :class:`ValidationError`，避免静默平线或发散结果。
+    """  # 类文档字符串（含速率约定说明与第 4 参辨析）
 
     name: str  # 反应名称
     stoichiometry: dict[str, float]  # 计量系数（反应物为负，生成物为正）
     rate_constant: float  # 速率常数 k（反应进度速率口径，见类文档）
     order: dict[str, float] | None = None  # 各物种反应级数，缺省用计量系数绝对值
+    products: dict[str, float] | None = None  # 可选产物计量（仅正数，合并进 stoichiometry）
 
     def __post_init__(self) -> None:  # 构造期校验（fail-fast）
         """在对象创建时立即校验结构性错误，避免静默错误结果。"""  # 方法文档字符串
+        if self.products:  # 合并可选产物计量（便于按"反应物/产物"分栏书写）
+            merged = dict(self.stoichiometry)  # 复制计量字典
+            for sp, nu in self.products.items():  # 逐产物检查
+                if not (isinstance(nu, (int, float)) and nu > 0):  # 产物计量须为正
+                    raise ValidationError(f"反应 {self.name!r} 的 products 计量系数必须为正，{sp!r}={nu!r}")  # 抛出校验异常
+                merged[sp] = merged.get(sp, 0.0) + float(nu)  # 累加产物计量（同物种可同时出现在两栏）
+            object.__setattr__(self, "stoichiometry", merged)  # 冻结对象写回合并后的完整计量
         if not self.stoichiometry:  # 检查计量字典非空
             raise ValidationError(f"反应 {self.name!r} 的 stoichiometry 不能为空")  # 抛出异常
         if self.rate_constant < 0:  # 检查速率常数非负
             raise ValidationError(f"反应 {self.name!r} 的速率常数不能为负")  # 抛出异常
+        if self.order is not None:  # 校验级数语义（0.6.6：拦截把产物计量误传第 4 参 order）
+            reactants = {s for s, v in self.stoichiometry.items() if v < 0}  # 反应物集合
+            order_species = set(self.order)  # 级数键集合
+            if order_species and not (order_species & reactants):  # 级数键完全不含反应物（典型误传产物计量）
+                example = dict(self.stoichiometry)  # 构造正确写法示例
+                for sp in sorted(order_species):  # 将误传的键补为产物计量
+                    example[sp] = example.get(sp, 0.0) + float(self.order[sp])
+                suggested_products = {s: self.order[s] for s in sorted(order_species)}  # 给出 products 关键字写法
+                raise ValidationError(  # 抛出可诊断异常，杜绝静默平线/发散
+                    f"反应 {self.name!r} 的第 4 个参数 order={self.order!r} 未包含任何反应物物种，"
+                    "疑似把产物化学计量误传到了 order（这会导致速率依赖产物浓度，出现恒初值平线或发散）。"
+                    "正确写法：产物计量须写入 stoichiometry "
+                    f"（如 {example!r}），或用关键字 products={suggested_products!r}；"
+                    "order 仅用于指定速率级数（如 order={'A': 1}），零级反应请显式传 order={}"
+                )  # 明确给出原因与修复写法
         if not any(v < 0 for v in self.stoichiometry.values()) and self.order is None:  # 无反应物且未显式声明级数
             raise ValidationError(  # 抛出校验异常（缺陷报告 0.6.4 #1：纯生成/湮灭反应静默退化为零级导致浓度无界增长）
                 f"反应 {self.name!r} 无反应物（计量系数全为正，如纯生成/湮灭），"
@@ -224,6 +252,16 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
         conc = {s: np.array(sol_y[i], dtype=np.float64, copy=True) for i, s in enumerate(species_list)}  # 直接返回原始数组
         if neg_points:  # 结果含负浓度
             notes.append(f"clip_negative=False：结果含 {neg_points} 个负浓度数据点，未做截断")  # 附注说明
+    # 平线轨迹诊断（0.6.6）：初始反应速率非零但全程浓度恒为初值 → 提示计量/级数误设
+    r0 = np.array([  # 各反应在初值处的反应速率
+        k_val * np.prod([y_init[idx] ** n for idx, n in order_terms]) if order_terms else k_val
+        for k_val, order_terms, _ in compiled
+    ], dtype=np.float64)  # 计算初速
+    if np.any(r0 > 0.0) and np.all(np.abs(sol_y - y_init[:, None]) <= 1e-12 * np.maximum(1.0, np.abs(y_init[:, None]))):  # 初速非零却全程平线
+        notes.append(  # 追加静默错误诊断
+            "警告：初始反应速率非零但所有物种浓度全程恒等于初值；请检查 Reaction.stoichiometry "
+            "是否包含产物计量（产物不能只写在第 4 个参数 order 中），或是否存在互相抵消的计量设定"
+        )  # 附注内容
     if sol.nfev > 500_000:  # 右端调用次数过多（性能告警：容差标尺或求解器选择问题）
         notes.append(  # 追加性能告警（缺陷报告 0.6.4：混合容差标尺导致显式法不可用的缓释）
             f"右端调用 {sol.nfev} 次偏多（耗时 {elapsed:.1f}s）：量级悬殊体系建议按物种设置 atol"

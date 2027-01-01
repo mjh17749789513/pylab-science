@@ -1,6 +1,6 @@
 # API 参考手册
 
-> 项目：`pylab-science` 0.6.5 ｜ 作者：jinhao mo ｜ 许可证：MIT
+> 项目：`pylab-science` 0.6.6 ｜ 作者：jinhao mo ｜ 许可证：MIT
 
 本文列出全部 14 个子包的公开 API 签名、参数语义、返回值与异常。除非特别说明：
 
@@ -252,9 +252,9 @@ import pylab_science as pl
 
 ### 5.2 反应器（`kinetics.reactor`）
 
-- `Reaction(name: str, stoichiometry: dict[str, float], rate_constant: float, order: dict[str, float] | None = None)`：产物系数为正、反应物为负；`order` 为各物种反应级数字典，`None` 时按反应物计量数绝对值确定（如 `2B->C` 默认对 B 为二级）。反应速率为 `r = k·∏ c_i^{n_i}`，支持 `.rate(concentrations)` 方法。
+- `Reaction(name: str, stoichiometry: dict[str, float], rate_constant: float, order: dict[str, float] | None = None, *, products: dict[str, float] | None = None)`：产物系数为正、反应物为负；`products` 可按"反应物/产物"分栏传入并自动合并进 `stoichiometry`；`order` 为各物种反应级数字典（**第 4 参不是产物计量**，误传会抛 `ValidationError`），`None` 时按反应物计量数绝对值确定（如 `2B->C` 默认对 B 为二级）。反应速率为 `r = k·∏ c_i^{n_i}`，支持 `.rate(concentrations)` 方法。
 - `ReactorResult(t: ndarray, concentrations: dict[str, ndarray], success: bool, message: str)`。
-- `solve_reactor(species, reactions, y0, t_span, *, method="RK45", rtol=1e-6, atol=1e-9, n_points=100) -> ReactorResult`；积分失败抛 `ConvergenceError`，物种/参数非法抛 `ValidationError`。
+- `solve_reactor(species, reactions, y0, t_span, *, method="RK45", rtol=1e-6, atol=1e-9 | dict[str, float], n_points=100, max_step=None, max_steps=1_000_000, clip_negative=True) -> ReactorResult`；积分失败抛 `ConvergenceError`，物种/参数非法抛 `ValidationError`；初速非零却全程平线时 `message` 附诊断告警。
 
 ### 5.3 平衡与滴定（`kinetics.equilibrium`）
 

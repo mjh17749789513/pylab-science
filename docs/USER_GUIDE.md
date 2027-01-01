@@ -1,6 +1,6 @@
 # 用户指南
 
-> 作者：jinhao mo ｜ 版本：0.6.5 ｜ 配套示例：`examples/demo.py`
+> 作者：jinhao mo ｜ 版本：0.6.6 ｜ 配套示例：`examples/demo.py`
 
 本指南按「单位 → 热力学 → 结构 → 光谱 → 动力学 → 绘图 → 数据 IO → 异常处理」的顺序介绍 `pylab-science` 的日常用法。所有示例均基于 `import pylab_science as pl`。
 
@@ -244,7 +244,7 @@ sol = pl.kinetics.solve_reactor(
 print(sol.t, sol.concentrations["A"], sol.success, sol.message)
 ```
 
-`Reaction` 的 `order` 为 `None` 时按反应物计量数绝对值之和确定表观反应级数；`solve_reactor` 基于 `scipy.integrate.solve_ivp`，失败时抛出 `ConvergenceError`。
+`Reaction` 的 `order` 为 `None` 时按反应物计量数绝对值确定反应级数；**第 4 个位置参数是 `order`（级数）而非产物计量**，产物必须写在 `stoichiometry` 中或用 `products={"B": 1.0}` 传入（误传会在构造期抛 `ValidationError`）。`solve_reactor` 基于 `scipy.integrate.solve_ivp`，失败时抛出 `ConvergenceError`。
 
 ### 5.3 化学平衡与滴定
 

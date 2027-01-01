@@ -32,7 +32,7 @@ pip install -e '.[dev]'
 
 ```bash
 python -m build
-pip install dist/pylab_science-0.6.5-py3-none-any.whl
+pip install dist/pylab_science-0.6.6-py3-none-any.whl
 ```
 
 ### 2.4 隔离环境建议
@@ -65,7 +65,7 @@ pip install 'pylab-science[chem,quantum,process]'
 ## 4. 安装后自检
 
 ```bash
-pylab-check version     # 应输出 0.6.5
+pylab-check version     # 应输出 0.6.6
 pylab-check data        # 应输出内置元素、Antoine、热化学、红外基团数量
 pylab-check backends    # 逐项显示 OK / MISSING 与 extra 分组
 ```
