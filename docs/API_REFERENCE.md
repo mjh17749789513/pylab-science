@@ -1,6 +1,6 @@
 # API 参考手册
 
-> 项目：`pylab-science` 0.6.3 ｜ 作者：jinhao mo ｜ 许可证：MIT
+> 项目：`pylab-science` 0.6.4 ｜ 作者：jinhao mo ｜ 许可证：MIT
 
 本文列出全部 14 个子包的公开 API 签名、参数语义、返回值与异常。除非特别说明：
 
