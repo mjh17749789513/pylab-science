@@ -8,7 +8,7 @@
 | --- | --- |
 | 分发名称 | `pylab-science` |
 | 规范导入名 | `pylab_science`（兼容别名 `pylib`，无历史冲突环境亦可直接 `import pylab`） |
-| 当前版本 | `0.6.7` |
+| 当前版本 | `0.6.8` |
 | 专项研究 | `pylab.research.h2o`（H₂O 相平衡 / 物性 / 热化学 / 解离 / 光谱）、`pylab.research.h2o_validation`（IAPWS / NIST / CRC 真实数据对比） |
 | 作者 / 维护者 | **jinhao mo** |
 | 许可证 | [MIT License](LICENSE) |

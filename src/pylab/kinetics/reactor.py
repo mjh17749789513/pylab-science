@@ -3,8 +3,7 @@
 import math  # 导入数学模块用于最大公约数计算
 import time  # 导入时间模块用于耗时统计
 from dataclasses import dataclass, field  # 导入数据类装饰器与默认工厂
-from functools import reduce  # 导入归约函数
-from itertools import product  # 导入笛卡尔积用于守恒量整数组合搜索
+from fractions import Fraction  # 导入有理数类型用于精确消元
 
 import numpy as np  # 导入 NumPy 用于数组计算
 from scipy.integrate import solve_ivp  # 导入刚性/非刚性 ODE 求解器
@@ -18,31 +17,27 @@ _CLIP_WARN_RATIO = 0.05  # 右端截断频率告警阈值（截断调用占比�
 _INVARIANT_DRIFT_WARN = 1e-5  # 守恒量相对漂移告警阈值（超过即提示数值或口径问题）
 
 
-def _integer_law(vec: np.ndarray, species_list: list[str]) -> dict[str, float] | None:
-    """把守恒量方向向量归一为最简整数系数（若无法小整数近似则返回 None）。"""
-    v = np.asarray(vec, dtype=np.float64)  # 转换数组
-    mx = float(np.max(np.abs(v)))  # 最大分量模
-    if mx <= 1e-12:  # 零向量
-        return None  # 无守恒量
-    v = v / mx  # 按最大分量归一
-    significant = np.flatnonzero(np.abs(v) > 1e-8)  # 显著分量索引
-    if significant.size == 0 or v[significant[0]] < 0:  # 首个显著分量取正（符号规范化）
-        if significant.size == 0:  # 无显著分量
-            return None  # 无守恒量
-        v = -v  # 统一符号
-    for mult in range(1, 13):  # 搜索最小整数倍（1..12）
-        scaled = v * mult  # 放大
-        rounded = np.rint(scaled)  # 四舍五入
-        if np.max(np.abs(scaled - rounded)) < 1e-6 and np.any(rounded != 0):  # 小整数近似成立
-            ints = rounded.astype(np.int64)  # 转整数
-            g = reduce(math.gcd, [abs(int(x)) for x in ints if x != 0])  # 最大公约数
-            ints = ints // g  # 约分至最简
-            return {sp: float(c) for sp, c in zip(species_list, ints) if c != 0}  # 返回守恒量字典
-    return None  # 无法以小整数表达（保留浮点方向由调用方处理）
+def _normalize_int_vec(vec: list[int]) -> list[int]:
+    """整数向量约分至最简并规范化符号（首个非零系数为正）。"""
+    g = 0  # 最大公约数累积
+    for x in vec:  # 遍历分量
+        g = math.gcd(g, abs(x))  # 累计 gcd
+    if g == 0:  # 零向量
+        return vec  # 原样返回
+    out = [x // g for x in vec]  # 约分
+    for x in out:  # 寻找首个非零项
+        if x != 0:  # 首个非零分量
+            if x < 0:  # 符号为负
+                out = [-y for y in out]  # 统一取正
+            break  # 结束
+    return out  # 返回规范化向量
 
 
 def _conservation_laws(species_list: list[str], stoich_matrix: np.ndarray) -> list[dict[str, float]]:
-    """由化学计量矩阵左零空间推导线性守恒量 s（满足 s^T·N = 0，故 s·c 恒定）。
+    """由化学计量矩阵左零空间推导全部独立线性守恒量 s（满足 s^T·N = 0，故 s·c 恒定）。
+
+    采用精确有理数高斯-约当消元（Fraction），避免浮点 SVD 秩判定与正交基
+    旋转导致的整数守恒量漏检；多反应体系的守恒基同样完整、精确。
 
     例如 2B→C 的计量矩阵（ν_B=-2, ν_C=+1）导出 B + 2C = const（原子守恒），
     而 B + C 并非守恒量——摩尔总浓度会因 2 分子合成 1 分子而减半。
@@ -52,41 +47,59 @@ def _conservation_laws(species_list: list[str], stoich_matrix: np.ndarray) -> li
         return []  # 无守恒量
     if n_rx == 0:  # 无反应：每个物种自身守恒
         return [{sp: 1.0} for sp in species_list]  # 逐物种守恒
-    mat = stoich_matrix.T  # (n_rx, n_sp)，求其零空间即 N 的左零空间
-    _, s_vals, vt = np.linalg.svd(mat, full_matrices=True)  # 全 SVD（返回 U, 奇异值向量, Vt）
-    tol = max(n_rx, n_sp) * np.finfo(np.float64).eps * (s_vals[0] if s_vals.size else 1.0) * 16  # 奇异值阈值
-    rank = int(np.count_nonzero(s_vals > tol))  # 数值秩
-    null_basis = vt[rank:]  # 零空间正交基（形状 n_sp - rank, n_sp）
-    if null_basis.shape[0] == 0:  # 满秩，无守恒量（如纯生成反应）
-        return []  # 无守恒量
-    k = null_basis.shape[0]  # 独立守恒量个数
-    candidates: list[dict[str, float]] = []  # 候选整数守恒量
-    coeff_range = range(-2, 3) if k <= 6 else range(-1, 2)  # 小整数组合搜索范围
-    for combo in product(coeff_range, repeat=k):  # 遍历基向量的小整数组合
-        if all(c == 0 for c in combo):  # 跳过零组合
-            continue  # 下一组合
-        vec = np.tensordot(np.asarray(combo, dtype=np.float64), null_basis, axes=(0, 0))  # 线性组合
-        law = _integer_law(vec, species_list)  # 尝试归一为最简整数
-        if law is not None and law not in candidates:  # 新守恒量
-            candidates.append(law)  # 收录候选
-    if not candidates:  # 整数组合搜索失败时退回浮点正交基
-        for vec in null_basis:  # 逐基向量
-            v = vec / np.max(np.abs(vec))  # 归一
-            if v[int(np.argmax(np.abs(v)))] < 0:  # 符号规范化
-                v = -v  # 统一符号
-            candidates.append({sp: float(c) for sp, c in zip(species_list, v) if abs(c) > 1e-8})  # 浮点守恒量
-    candidates.sort(key=lambda d: (sum(abs(c) for c in d.values()), len(d)))  # 优先系数小、项少的守恒量
-    laws: list[dict[str, float]] = []  # 最终线性无关守恒量
-    basis_rows: list[np.ndarray] = []  # 已选守恒量向量（用于独立性判定）
-    for law in candidates:  # 依次选取独立守恒量
-        vec = np.array([law.get(sp, 0.0) for sp in species_list], dtype=np.float64)  # 展开为向量
-        trial = basis_rows + [vec]  # 试加入
-        if np.linalg.matrix_rank(np.asarray(trial, dtype=np.float64), tol=1e-8) == len(trial):  # 线性无关
-            laws.append(law)  # 收录
-            basis_rows.append(vec)  # 更新基
-            if len(laws) == k:  # 已达到零空间维数
-                break  # 提前结束
-    return laws  # 返回守恒量列表
+    # 精确有理化：limit_denominator 把 0.1 等二进制浮点还原为 1/10，避免消元残差
+    rows = [[Fraction(float(stoich_matrix[i, j])).limit_denominator(10**6) for i in range(n_sp)]
+            for j in range(n_rx)]  # N^T 的各行（每行对应一个反应，长度 n_sp）
+    pivots: list[int] = []  # 主元列索引
+    row = 0  # 当前消元行
+    for col in range(n_sp):  # 逐列寻找主元
+        p = next((r for r in range(row, n_rx) if rows[r][col] != 0), None)  # 首个非零行
+        if p is None:  # 该列无主元（自由变量）
+            continue  # 下一列
+        rows[row], rows[p] = rows[p], rows[row]  # 交换行
+        pv = rows[row][col]  # 主元值
+        rows[row] = [x / pv for x in rows[row]]  # 主元归一为 1
+        for r in range(n_rx):  # 消去其他行的该列
+            if r != row and rows[r][col] != 0:  # 非零项
+                factor = rows[r][col]  # 消元因子
+                rows[r] = [a - factor * b for a, b in zip(rows[r], rows[row])]  # 精确行变换
+        pivots.append(col)  # 记录主元列
+        row += 1  # 推进消元行
+        if row == n_rx:  # 行已用尽
+            break  # 结束消元
+    free_cols = [c for c in range(n_sp) if c not in pivots]  # 自由变量列（每列对应一个独立守恒量）
+    int_basis: list[list[int]] = []  # 整数守恒基向量
+    for fc in free_cols:  # 逐自由变量构造零空间基向量
+        v = [Fraction(0) for _ in range(n_sp)]  # 初始化解向量
+        v[fc] = Fraction(1)  # 自由变量置 1
+        for r, pc in enumerate(pivots):  # 回代主元变量（RREF 中 s_pc = -A[r][fc]）
+            v[pc] = -rows[r][fc]  # 精确有理数值
+        den = 1  # 分母最小公倍数
+        for x in v:  # 遍历分量
+            den = den * x.denominator // math.gcd(den, x.denominator)  # 累计 lcm
+        ints = _normalize_int_vec([int(x * den) for x in v])  # 清分母并约分、规范符号
+        int_basis.append(ints)  # 收录整数基
+    # 格基简化：以小整数倍组合降低 L1 范数，输出更简洁可读的守恒式（不改变张成空间）
+    for _ in range(4):  # 有限轮迭代
+        changed = False  # 本轮是否发生简化
+        for i in range(len(int_basis)):  # 逐基向量
+            for j in range(len(int_basis)):  # 逐其他基向量
+                if i == j:  # 跳过自身
+                    continue  # 下一向量
+                best_k, best_norm = 0, sum(abs(x) for x in int_basis[i])  # 当前 L1 范数
+                for k in range(-4, 5):  # 搜索小整数倍
+                    if k == 0:  # 跳过零倍
+                        continue  # 下一倍数
+                    cand = [a - k * b for a, b in zip(int_basis[i], int_basis[j])]  # 组合向量
+                    norm = sum(abs(x) for x in cand)  # 计算 L1 范数
+                    if norm < best_norm:  # 更简洁
+                        best_norm, best_k = norm, k  # 记录最优倍数
+                if best_k:  # 找到可简化组合
+                    int_basis[i] = _normalize_int_vec([a - best_k * b for a, b in zip(int_basis[i], int_basis[j])])  # 替换
+                    changed = True  # 标记变更
+        if not changed:  # 已收敛
+            break  # 提前结束
+    return [{sp: float(c) for sp, c in zip(species_list, vec) if c != 0} for vec in int_basis]  # 返回守恒量字典列表
 
 
 @dataclass(frozen=True)  # 定义不可变反应类

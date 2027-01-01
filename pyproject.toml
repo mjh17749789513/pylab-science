@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pylab-science"
-version = "0.6.7"
+version = "0.6.8"
 description = "集成 NumPy、SciPy、Matplotlib 与物理化学库生态的第三方科学计算库"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.10"

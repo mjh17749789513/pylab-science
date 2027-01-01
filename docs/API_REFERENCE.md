@@ -1,6 +1,6 @@
 # API 参考手册
 
-> 项目：`pylab-science` 0.6.7 ｜ 作者：jinhao mo ｜ 许可证：MIT
+> 项目：`pylab-science` 0.6.8 ｜ 作者：jinhao mo ｜ 许可证：MIT
 
 本文列出全部 14 个子包的公开 API 签名、参数语义、返回值与异常。除非特别说明：
 
@@ -254,7 +254,7 @@ import pylab_science as pl
 
 - `Reaction(name: str, stoichiometry: dict[str, float], rate_constant: float, order: dict[str, float] | None = None, *, products: dict[str, float] | None = None)`：产物系数为正、反应物为负；`products` 可按"反应物/产物"分栏传入并自动合并进 `stoichiometry`；`order` 为各物种反应级数字典（**第 4 参不是产物计量**，误传会抛 `ValidationError`），`None` 时按反应物计量数绝对值确定（如 `2B->C` 默认对 B 为二级）。反应速率为 `r = k·∏ c_i^{n_i}`，支持 `.rate(concentrations)` 方法。
 - `ReactorResult(t: ndarray, concentrations: dict[str, ndarray], success: bool, message: str)`。
-- `solve_reactor(species, reactions, y0, t_span, *, method="RK45", rtol=1e-6, atol=1e-9 | dict[str, float], n_points=100, max_step=None, max_steps=1_000_000, clip_negative=True) -> ReactorResult`；积分失败抛 `ConvergenceError`，物种/参数非法抛 `ValidationError`；初速非零却全程平线时 `message` 附诊断告警。`ReactorResult` 另含 `conserved_quantities`（化学计量矩阵左零空间导出的线性守恒量，如 `2B→C, ν=(-2,+1)` 为 `{'B': 1, 'C': 2}`）与 `invariant_drift`（沿轨迹最大相对漂移，超 1e-5 在 `message` 告警）。
+- `solve_reactor(species, reactions, y0, t_span, *, method="RK45", rtol=1e-6, atol=1e-9 | dict[str, float], n_points=100, max_step=None, max_steps=1_000_000, clip_negative=True) -> ReactorResult`；积分失败抛 `ConvergenceError`，物种/参数非法抛 `ValidationError`；初速非零却全程平线时 `message` 附诊断告警。`ReactorResult` 另含 `conserved_quantities`（由化学计量矩阵经精确有理数消元导出的全部独立整数线性守恒量，如 `2B→C, ν=(-2,+1)` 为 `{'B': 1, 'C': 2}`）与 `invariant_drift`（沿轨迹最大相对漂移，超 1e-5 在 `message` 告警）。
 
 ### 5.3 平衡与滴定（`kinetics.equilibrium`）
 

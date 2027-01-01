@@ -1,6 +1,6 @@
 # 用户指南
 
-> 作者：jinhao mo ｜ 版本：0.6.7 ｜ 配套示例：`examples/demo.py`
+> 作者：jinhao mo ｜ 版本：0.6.8 ｜ 配套示例：`examples/demo.py`
 
 本指南按「单位 → 热力学 → 结构 → 光谱 → 动力学 → 绘图 → 数据 IO → 异常处理」的顺序介绍 `pylab-science` 的日常用法。所有示例均基于 `import pylab_science as pl`。
 
