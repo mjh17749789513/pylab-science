@@ -11,45 +11,69 @@ from ..core.validate import as_array  # 导入有限 float64 数组转换函数
 
 __all__ = [  # 声明公开导出列表
     "EigenResult", "LeastSquaresResult", "QRResult", "SVDResult",  # 结果数据类
-    "cholesky", "cond", "det", "eig", "eigh", "inv", "lstsq",  # 分解与求解
-    "matmul", "norm", "qr", "rank", "solve", "svd",  # 矩阵运算与性质
+    "cholesky", "cond", "cross", "det", "eig", "eigh", "inv", "kron",  # 分解与向量运算
+    "lstsq", "matmul", "matrix_power", "norm", "qr", "rank", "solve", "svd", "trace",  # 矩阵运算与性质
 ]  # 导出列表结束
 
 
 @dataclass(frozen=True)  # 定义不可变特征分解结果
 class EigenResult:  # 特征值分解结果
-    """特征值、右特征向量矩阵与是否来自实对称/Hermitian 矩阵。"""  # 类文档字符串
+    """特征值、右特征向量矩阵与是否来自实对称/Hermitian 矩阵。
+
+    支持 numpy 风格解包：``w, v = eig(A)``。
+    """  # 类文档字符串
 
     eigenvalues: np.ndarray  # 特征值数组（eigh 按升序）
     eigenvectors: np.ndarray  # 特征向量矩阵，第 j 列为第 j 个特征值对应的向量
     is_hermitian: bool = False  # 是否由 eigh 的实对称路径得到
 
+    def __iter__(self):  # 序列解包支持
+        yield from (self.eigenvalues, self.eigenvectors)  # 按 (特征值, 特征向量) 顺序
+
 
 @dataclass(frozen=True)  # 定义不可变奇异值分解结果
 class SVDResult:  # 奇异值分解结果
-    """A = U · diag(s) · Vh，s 按降序排列。"""  # 类文档字符串
+    """A = U · diag(s) · Vh，s 按降序排列。
+
+    支持 numpy 风格解包：``u, s, vh = svd(A)``。
+    """  # 类文档字符串
 
     U: np.ndarray  # 左奇异向量矩阵
     s: np.ndarray  # 奇异值数组（降序）
     Vh: np.ndarray  # 右奇异向量矩阵的共轭转置
 
+    def __iter__(self):  # 序列解包支持
+        yield from (self.U, self.s, self.Vh)  # 按 (U, s, Vh) 顺序
+
 
 @dataclass(frozen=True)  # 定义不可变 QR 分解结果
 class QRResult:  # QR 分解结果
-    """A = Q · R，Q 列正交，R 为上三角矩阵。"""  # 类文档字符串
+    """A = Q · R，Q 列正交，R 为上三角矩阵。
+
+    支持 numpy 风格解包：``q, r = qr(A)``。
+    """  # 类文档字符串
 
     Q: np.ndarray  # 正交/列正交矩阵
     R: np.ndarray  # 上三角矩阵
 
+    def __iter__(self):  # 序列解包支持
+        yield from (self.Q, self.R)  # 按 (Q, R) 顺序
+
 
 @dataclass(frozen=True)  # 定义不可变最小二乘结果
 class LeastSquaresResult:  # 最小二乘解结果
-    """最小二乘解、残差平方和、秩与奇异值。"""  # 类文档字符串
+    """最小二乘解、残差平方和、秩与奇异值。
+
+    支持解包：``x, res = lstsq(A, b)``（前两个字段）。
+    """  # 类文档字符串
 
     solution: np.ndarray  # 最小二乘解 x
     residuals: np.ndarray  # 残差平方和（rank < n 或 m <= n 时为空数组）
     rank: int  # 系数矩阵的数值秩
     singular_values: np.ndarray  # 系数矩阵奇异值（降序）
+
+    def __iter__(self):  # 序列解包支持
+        yield from (self.solution, self.residuals, self.rank, self.singular_values)  # 按字段顺序
 
 
 def _as_matrix(a, name: str = "A", *, square: bool = False) -> np.ndarray:  # 校验矩阵输入
@@ -143,6 +167,39 @@ def cond(A, p=None) -> float:  # 计算条件数
     except (ValueError, TypeError) as exc:  # p 非法
         raise ValidationError(f"条件数范数参数非法: {exc}") from exc  # 抛出参数异常
     return value  # 返回条件数（奇异矩阵为 inf）
+
+
+def trace(A) -> float:  # 计算矩阵迹
+    """返回方阵 A 的迹（主对角线元素之和，float）。"""  # 函数文档字符串
+    mat = _as_matrix(A, "A", square=True)  # 校验方阵
+    return float(np.trace(mat))  # 迹等于特征值之和
+
+
+def matrix_power(A, n: int) -> np.ndarray:  # 矩阵整数幂
+    """返回方阵 A 的 n 次幂；n=0 返回单位矩阵，n 为负数时按逆矩阵幂计算（要求 A 可逆）。"""  # 函数文档字符串
+    mat = _as_matrix(A, "A", square=True)  # 校验方阵
+    if not isinstance(n, int):  # 校验指数类型
+        raise ValidationError("n 必须为整数")  # 抛出指数异常
+    out = np.asarray(np.linalg.matrix_power(mat, n), dtype=np.float64)  # 计算整数幂
+    if not np.all(np.isfinite(out)):  # 检查结果有限性
+        raise ConvergenceError("矩阵幂结果包含非有限值（可能不可逆或病态）")  # 抛出收敛异常
+    return out  # 返回幂矩阵
+
+
+def kron(A, B) -> np.ndarray:  # 克罗内克积
+    """返回矩阵 A 与 B 的克罗内克积（分块放大积）。"""  # 函数文档字符串
+    mat_a = _as_matrix(A, "A")  # 校验左矩阵
+    mat_b = _as_matrix(B, "B")  # 校验右矩阵
+    return np.asarray(np.kron(mat_a, mat_b), dtype=np.float64)  # 返回克罗内克积
+
+
+def cross(a, b) -> np.ndarray:  # 三维叉积
+    """返回两个三维向量的叉积 a×b（模长为平行四边形面积）。"""  # 函数文档字符串
+    va = as_array(a, "a")  # 校验左向量
+    vb = as_array(b, "b")  # 校验右向量
+    if va.shape != (3,) or vb.shape != (3,):  # 校验维度
+        raise ValidationError("叉积要求两个形状为 (3,) 的三维向量")  # 抛出维度异常
+    return np.cross(va, vb)  # 返回叉积
 
 
 def eig(A) -> EigenResult:  # 一般矩阵特征分解

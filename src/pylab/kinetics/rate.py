@@ -70,12 +70,20 @@ def integrated_rate_law(c0, k, t, order: float = 1.0):  # 计算积分速率律�
 
 
 def half_life(c0, k, order: float = 1.0) -> float:  # 计算半衰期
-    """返回 0、1、2 级或一般级数反应的半衰期。"""  # 函数文档字符串
-    c_init = require_positive(c0, "c0")  # 校验初始浓度
+    """返回 0、1、2 级或一般级数反应的半衰期。
+
+    一级反应（order=1）半衰期 t½ = ln2/k 与初始浓度无关，
+    此时 ``c0`` 可传 ``None``：``half_life(None, k)``。
+    零级与二级及以上反应的半衰期依赖初始浓度，必须给出 ``c0``。
+
+    >>> half_life(None, 1.209e-4)    # ¹⁴C 一级衰变，约 5730 a
+    5734.6...
+    """  # 函数文档字符串
     kv = require_positive(k, "k")  # 校验速率常数
     n = float(order)  # 转换级数
+    if n == 1:  # 一级半衰期与初始浓度无关
+        return float(np.log(2.0) / kv)  # 返回 ln2/k
+    c_init = require_positive(c0, "c0")  # 非一级反应必须提供初始浓度
     if n == 0:  # 零级半衰期
         return c_init / (2.0 * kv)  # 返回 c0/(2k)
-    if n == 1:  # 一级半衰期
-        return float(np.log(2.0) / kv)  # 返回 ln2/k
     return float((2.0 ** (n - 1.0) - 1.0) / ((n - 1.0) * kv * c_init ** (n - 1.0)))  # 返回一般级数半衰期

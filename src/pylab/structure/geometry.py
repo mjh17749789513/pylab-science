@@ -4,7 +4,7 @@ import numpy as np  # 导入 NumPy 用于向量与矩阵运算
 
 from ..core.exceptions import ValidationError  # 导入参数校验异常
 
-__all__ = ["distance", "angle", "dihedral", "center_of_mass", "radius_of_gyration", "kabsch_align", "rmsd"]  # 公开导出列表
+__all__ = ["distance", "angle", "vector_angle", "dihedral", "center_of_mass", "radius_of_gyration", "kabsch_align", "rmsd"]  # 公开导出列表
 
 
 def _coords(points, name: str, min_rows: int) -> np.ndarray:  # 校验坐标数组形状
@@ -31,15 +31,31 @@ def distance(a, b) -> float:  # 计算两点间距离
 
 
 def angle(a, b, c) -> float:  # 计算三点键角
-    """返回 a-b-c 三点构成的键角，单位度(0~180)。"""  # 函数文档字符串
+    """返回以 **b 为顶点原子** 的键角 ∠abc，单位度，范围 [0, 180]。
+
+    按化学惯例，第二个参数 b 是顶点原子：函数计算向量 b→a 与 b→c 的夹角。
+    例如水分子的 H-O-H 键角应写 ``angle(H1, O, H2)``。
+
+    >>> angle((1, 0, 0), (0, 0, 0), (0, 1, 0))   # 两向量垂直
+    90.0
+
+    注意：若传入的三个点不共享真实顶点原子（如把环中心当顶点），
+    得到的是几何向量夹角而非化学键角。纯向量夹角语义请用别名
+    ``vector_angle``；多原子依次构成的折线角请用 ``dihedral``。
+    """  # 函数文档字符串
     pts = _coords(np.vstack([a, b, c]), "points", 3)  # 合并三个点并校验
-    v1 = pts[0] - pts[1]  # 计算从 b 指向 a 的向量
-    v2 = pts[2] - pts[1]  # 计算从 b 指向 c 的向量
+    v1 = pts[0] - pts[1]  # 计算从顶点 b 指向 a 的向量
+    v2 = pts[2] - pts[1]  # 计算从顶点 b 指向 c 的向量
     n1, n2 = np.linalg.norm(v1), np.linalg.norm(v2)  # 计算两个向量长度
     if n1 == 0 or n2 == 0:  # 检查是否存在重合点
         raise ValidationError("键角计算中相邻原子不能重合")  # 抛出退化异常
     cos_theta = float(np.clip(np.dot(v1, v2) / (n1 * n2), -1.0, 1.0))  # 计算并截断余弦值
     return float(np.degrees(np.arccos(cos_theta)))  # 转换为角度返回
+
+
+def vector_angle(a, b, c) -> float:  # 向量夹角别名
+    """``angle`` 的别名：以 b 为顶点的向量夹角 ∠abc，单位度 [0, 180]。"""  # 函数文档字符串
+    return angle(a, b, c)  # 直接委托主实现
 
 
 def dihedral(a, b, c, d) -> float:  # 计算四点二面角

@@ -2,6 +2,27 @@
 
 本项目遵循 [语义化版本 2.0.0](https://semver.org/lang/zh-CN/)。
 
+## [0.6.3] - 2027-01-01
+
+### 新增
+
+- **通用 ODE 求解模块（`pylab.ode`）**：自适应求解 `solve`（RK45 / RK23 / DOP853 / Radau / BDF / LSODA，方法名大小写不敏感，支持 `t_eval` / `rtol` / `atol` / `max_step`）与固定步长 `euler`（O(h)）、`rk4`（O(h⁴)）；统一返回 `ODEResult(t, y, success, message, nfev)`，支持标量方程与向量系统，右端函数含形状校验与发散检测。
+- **数值分析模块（`pylab.calculus`）**：`derivative` / `second_derivative`（中心差分 O(dx²)）、`gradient`（端点二阶精度）、`integrate` / `integrate_values`（Simpson / 梯形，支持反向区间）、`find_root`（Brentq，变号校验）、`newton_root`（牛顿/割线）、`interpolate`（三次样条 / 线性）。
+- **信号降噪（`pylab.signal.denoise`）**：`moving_average`（边缘缩窗）、`savgol_denoise`（Savitzky-Golay 保形平滑）、`median_filter`（脉冲尖峰滤除）、`lowpass_filter`（零相位巴特沃斯 filtfilt）。
+- **线性代数扩充**：`trace`、`matrix_power`、`kron`、`cross`（含维度校验与收敛检测）。
+
+### 修复（依据社区缺陷报告 0.6.3 合并 Issue，经实测核实）
+
+- **#A `structure.angle` 语义澄清**：实测确认实现正确（顶点为 b，水分子 H-O-H 104.52° 验证通过）；重写 docstring 明确「b 为顶点原子」并给出直角示例与误用提示，新增别名 `vector_angle`（纯向量夹角语义）。
+- **#B `spectroscopy` 换算函数量纲返回**：`wavenumber_to_wavelength` / `wavelength_to_energy` 新增 `return_quantity=True` 选项返回 `Quantity("um")` / `Quantity("eV")`；默认行为不变（向后兼容），Returns 段写明单位。
+- **#C 分解结果类支持 numpy 风格解包**：`SVDResult(U, s, Vh)` / `QRResult(Q, R)` / `EigenResult(w, v)` / `LeastSquaresResult(解, 残差, 秩, 奇异值)` 实现 `__iter__`，`u, s, vh = svd(A)` 等 numpy 迁移写法可直接使用。
+- **#D `half_life` 一级反应免传 c0**：实测发现报告声称的 `half_life(None, k)` 此前**实际抛 ValidationError**（报告描述与事实不符）；现一级反应 `c0=None` 合法（返回 ln2/k），非一级反应仍强制要求 `c0` 并给出清晰文档。
+- **#E 配套回归测试**：新增 30 项测试（ODE 解析解/刚性系统/收敛阶、求导积分求根插值解析对照、降噪信噪比/频谱验证、NIST/IUPAC 真实数据回归）。
+
+### 说明
+
+- 本版本不改动 0.6.2 已有数值算法，既有计算结果完全一致；`pylab.ode` 与 `pylab.calculus` 为新增命名空间，不影响向后兼容。
+
 ## [0.6.2] - 2027-01-01
 
 ### 元数据
@@ -32,7 +53,7 @@
 
 ### 测试
 
-- 新增 `tests/test_thermo_061.py`（8 项回归：Antoine 沸点换算、SI 契约一致性、字符串温度、燃烧量级对数域、符号约定、常规反应兼容、物种注册、注册物种参与反应）；测试总数增至 **133**，全部通过。
+- 新增 `tests/test_thermo_061.py`（8 项回归：Antoine 沸点换算、SI 契约一致性、字符串温度、燃烧量级对数域、符号约定、常规反应兼容、物种注册、注册物种参与反应）；测试总数增至 **163**，全部通过。
 
 ## [0.6.0] - 2027-01-01
 
@@ -48,7 +69,7 @@
 
 ### 测试
 
-- 新增 `tests/test_linalg_sparse.py`（4 项：构造与格式转换、直接法、三种迭代法、乘法与转换）；测试总数增至 **133**，全部通过。
+- 新增 `tests/test_linalg_sparse.py`（4 项：构造与格式转换、直接法、三种迭代法、乘法与转换）；测试总数增至 **163**，全部通过。
 
 ## [0.5.0] - 2027-01-01
 

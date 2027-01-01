@@ -5,6 +5,7 @@ import numpy as np  # 导入 NumPy 用于数组运算
 
 from ..core.constants import c, h  # 导入光速与普朗克常数
 from ..core.exceptions import ValidationError  # 导入参数校验异常
+from ..core.units import Quantity  # 导入量纲数量类型
 from ..core.validate import as_array, require_nonnegative, require_positive  # 导入校验函数
 from .shapes import gaussian, lorentzian, voigt  # 导入谱线型函数
 from .spectrum import Spectrum  # 导入谱图类
@@ -107,13 +108,23 @@ def transmittance_to_absorbance(T):  # 透射率转吸光度
     return -np.log10(t)  # 返回吸光度
 
 
-def wavenumber_to_wavelength(wavenumber):  # 波数转波长
-    """将波数(cm^-1)转换为波长(μm)。"""  # 函数文档字符串
+def wavenumber_to_wavelength(wavenumber, *, return_quantity: bool = False):  # 波数转波长
+    """将波数(cm^-1)转换为波长(μm)。
+
+    默认返回 float（数组输入返回 ndarray），单位为 μm；
+    ``return_quantity=True`` 时返回带量纲的 ``Quantity("μm")``。
+    """  # 函数文档字符串
     wn = require_positive(wavenumber, "wavenumber")  # 校验波数
-    return 1.0e4 / wn  # 返回微米波长
+    result = 1.0e4 / wn  # 计算微米波长
+    return Quantity(result, "um") if return_quantity else result  # 按需包装量纲返回
 
 
-def wavelength_to_energy(wavelength_nm):  # 波长转光子能量
-    """将波长(nm)转换为光子能量(eV)。"""  # 函数文档字符串
+def wavelength_to_energy(wavelength_nm, *, return_quantity: bool = False):  # 波长转光子能量
+    """将波长(nm)转换为光子能量(eV)。
+
+    默认返回 float，单位为 eV；``return_quantity=True`` 时返回
+    带量纲的 ``Quantity("eV")``。
+    """  # 函数文档字符串
     wl = require_positive(wavelength_nm, "wavelength_nm")  # 校验波长
-    return float(h * c / (wl * 1.0e-9) / 1.602176634e-19)  # 返回电子伏能量
+    result = float(h * c / (wl * 1.0e-9) / 1.602176634e-19)  # 计算电子伏能量
+    return Quantity(result, "eV") if return_quantity else result  # 按需包装量纲返回

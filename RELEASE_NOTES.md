@@ -2,6 +2,21 @@
 
 发布日期：2027-01-01 ｜ 许可证：MIT（版权持有人：莫谨豪）｜ Python ≥ 3.10 ｜ 核心依赖：NumPy / SciPy / Matplotlib
 
+## 0.6.3 — 通用 ODE 与数值分析扩展（2027-01-01）
+
+**新增**
+- **`pylab.ode`**：通用 ODE 求解——自适应 `solve`（RK45/RK23/DOP853/Radau/BDF/LSODA，刚性方程支持）与固定步长 `euler` / `rk4`，统一返回 `ODEResult`
+- **`pylab.calculus`**：数值分析——`derivative` / `second_derivative` / `gradient`（求导）、`integrate` / `integrate_values`（Simpson/梯形积分）、`find_root` / `newton_root`（求根）、`interpolate`（三次样条/线性插值）
+- **`pylab.signal.denoise`**：降噪——`moving_average`、`savgol_denoise`、`median_filter`、`lowpass_filter`（零相位巴特沃斯）
+- **linalg 扩充**：`trace`、`matrix_power`、`kron`、`cross`
+
+**修复（社区缺陷报告 5 项，实测核实后处理）**
+- `structure.angle` 文档明确「b 为顶点原子」语义 + 新增 `vector_angle` 别名（实现经水分子 104.52° 验证，本就正确）
+- `wavenumber_to_wavelength` / `wavelength_to_energy` 新增 `return_quantity=True` 量纲返回（默认行为不变）
+- `SVDResult` / `QRResult` / `EigenResult` / `LeastSquaresResult` 支持 numpy 风格解包（`u, s, vh = svd(A)`）
+- `half_life(None, k)` 一级反应免传 c0（实测发现原版此处实际抛异常，现已真正可用）
+- 测试总数 133 → **163**，全部通过（含 13 个可选后端真实调用总检）；既有数值算法零改动
+
 ## 0.6.2 元数据修正（2027-01-01）
 
 - `pyproject.toml` 的 `project_urls`（Homepage / Documentation / Repository / Issues / Changelog）修正为 `github.com/mjh17749789513/pylab-science`（0.6.1 误随 0.6.0 元数据带出死链）。**代码与 0.6.1 完全一致**，PyPI 侧栏链接自本版起生效。
