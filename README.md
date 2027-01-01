@@ -2,6 +2,12 @@
 
 > 集成 NumPy、SciPy、Matplotlib 与物理化学库生态的第三方科学计算库
 
+[![PyPI version](https://img.shields.io/pypi/v/pylab-science?color=blue&label=PyPI)](https://pypi.org/project/pylab-science/)
+[![Python](https://img.shields.io/pypi/pyversions/pylab-science)](https://pypi.org/project/pylab-science/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Tests](https://img.shields.io/badge/tests-125%20passed-brightgreen)](docs/DEVELOPMENT.md)
+[![GitHub Release](https://img.shields.io/github/v/release/mjh17749789513/pylab-science)](https://github.com/mjh17749789513/pylab-science/releases)
+
 | 项目 | 信息 |
 | --- | --- |
 | 分发名称 | `pylab-science` |
@@ -54,10 +60,27 @@
 
 ## 安装
 
-### 从源码安装（当前发布方式）
+### 从 PyPI 安装（推荐）
 
 ```bash
-git clone https://github.com/jinhao-mo/pylab-science.git
+pip install pylab-science
+```
+
+安装后导入与冒烟验证：
+
+```python
+import pylab_science as pl           # 规范导入入口
+print(pl.__version__)                # 0.6.0
+```
+
+```bash
+pylab-check version                  # CLI 验证安装
+```
+
+### 从源码安装
+
+```bash
+git clone https://github.com/mjh17749789513/pylab-science.git
 cd pylab-science
 pip install .
 ```

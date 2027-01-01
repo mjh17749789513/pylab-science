@@ -57,11 +57,11 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/jinhao-mo/pylab-science"
-Documentation = "https://github.com/jinhao-mo/pylab-science/tree/main/docs"
-Repository = "https://github.com/jinhao-mo/pylab-science"
-Issues = "https://github.com/jinhao-mo/pylab-science/issues"
-Changelog = "https://github.com/jinhao-mo/pylab-science/blob/main/docs/CHANGELOG.md"
+Homepage = "https://github.com/mjh17749789513/pylab-science"
+Documentation = "https://github.com/mjh17749789513/pylab-science/tree/main/docs"
+Repository = "https://github.com/mjh17749789513/pylab-science"
+Issues = "https://github.com/mjh17749789513/pylab-science/issues"
+Changelog = "https://github.com/mjh17749789513/pylab-science/blob/main/docs/CHANGELOG.md"
 
 [project.scripts]
 pylab-check = "pylab_science:cli_main"
