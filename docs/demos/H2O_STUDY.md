@@ -1,6 +1,6 @@
 # H₂O 专项研究模块
 
-> 模块：`pylab.research.h2o` ｜ 作者：jinhao mo ｜ 许可证：MIT ｜ 配套脚本：`examples/h2o_study.py`
+> 模块：`pylab.research.h2o` ｜ 作者：莫谨豪 ｜ 许可证：MIT ｜ 配套脚本：`../examples/h2o_study.py`
 
 本模块在 `pylab` 现有热力学、光谱与单位体系之上，提供面向水（H₂O）的专项研究能力，覆盖**相平衡、液态物性、生成热化学、自偶电离、状态方程对比与红外光谱**六大方向，并给出可复现的结构化结果与图版。
 
@@ -22,7 +22,7 @@ print(h.ionization(298.15).pKw)                   # 13.999 ≈ 14.000
 运行完整研究并导出图版与数据：
 
 ```bash
-python examples/h2o_study.py
+python ../examples/h2o_study.py
 # 输出：outputs/h2o_research_panel.png、h2o_saturation.csv、h2o_ir_spectrum.csv、h2o_study_result.json
 ```
 
@@ -73,7 +73,7 @@ python examples/h2o_study.py
 
 ## 5. 298.15 K 研究结论摘要
 
-由 `examples/h2o_study.py` 实测输出：
+由 `../examples/h2o_study.py` 实测输出：
 
 1. 液态水密度 **997.08 kg/m³**，摩尔体积 **18.07 cm³/mol**；在 **277.13 K** 附近密度达到最大，体现氢键导致的反常膨胀。
 2. 三相点 **273.16 K / 611.7 Pa**，常压沸点 **373.124 K**，临界点 **647.096 K / 22.064 MPa**。
@@ -88,7 +88,7 @@ python examples/h2o_study.py
 
 ```bash
 pytest -q                       # 115 passed（全量测试）
-python examples/h2o_study.py    # 生成图版与数据
+python ../examples/h2o_study.py    # 生成图版与数据
 ```
 
 `tests/test_h2o.py` 覆盖每个公开 API 的正常路径、边界值、`ValidationError` 与 `DimensionalityError` 抛出断言。

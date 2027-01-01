@@ -8,15 +8,15 @@
 | --- | --- |
 | 分发名称 | `pylab-science` |
 | 规范导入名 | `pylab_science`（兼容别名 `pylib`，无历史冲突环境亦可直接 `import pylab`） |
-| 当前版本 | `0.6.8` |
-| 专项研究 | `pylab.research.h2o`（H₂O 相平衡 / 物性 / 热化学 / 解离 / 光谱）、`pylab.research.h2o_validation`（IAPWS / NIST / CRC 真实数据对比） |
-| 作者 / 维护者 | **jinhao mo** |
+| 当前版本 | `0.6.9` |
+| Demo 演示 | `examples/pylab_demo.py`（四段式快速上手）；`examples/h2o_study.py` 等专项案例归档于 [Demo 演示](docs/DEMOS.md) |
+| 作者 / 维护者 | **莫谨豪** |
 | 许可证 | [MIT License](LICENSE) |
 | Python 版本 | `>= 3.10` |
 | 必需依赖 | `numpy>=1.24`、`scipy>=1.10`、`matplotlib>=3.7` |
 | 命令行工具 | `pylab-check`、`pylib-check` |
 
-**许可证**：[MIT](LICENSE) ｜ **Python**：3.10+ ｜ **逐行注释覆盖率**：100% ｜ **测试**：163 passed
+**许可证**：[MIT](LICENSE) ｜ **Python**：3.10+ ｜ **逐行注释覆盖率**：100% ｜ **测试**：217 passed
 
 ---
 
@@ -26,7 +26,8 @@
 - [安装](#安装)
 - [命名隔离与迁移](#命名隔离与迁移)
 - [快速开始](#快速开始)
-- [H₂O 专项研究](#h₂o-专项研究)
+- [Demo 演示](#demo-演示)
+- [教程与模块覆盖](#教程与模块覆盖)
 - [CSV / JSON / Matplotlib 产物集成与整理](#csv--json--matplotlib-产物集成与整理)
 - [功能总览](#功能总览)
 - [命令行工具](#命令行工具)
@@ -196,71 +197,27 @@ pl.plotting.save_figure(ax, "spectrum.png", dpi=300)
 
 完整可运行示例见 [`examples/demo.py`](examples/demo.py)。
 
-## H₂O 专项研究
+## Demo 演示
 
-`pylab.research.h2o` 提供面向水的完整研究能力：
+`pylab-science` 的全部可运行示例统一归入 **Demo 演示**，不再单列专项研究章节。四段式主演示涵盖动力学与守恒量诊断、速率约定对照、光谱模拟与峰定位、热力学与异常防护：
 
-```python
-import pylab_science as pl
-
-h = pl.research.h2o
-result = h.study(298.15)                       # 一站式研究，返回 8 条结论
-print(h.saturation_pressure(373.124).to("kPa")) # 101.325 kPa（IAPWS-IF97 饱和线）
-print(h.liquid_properties(298.15).density)      # 997.08 kg/m^3
-print(h.ionization(298.15).pKw)                 # 13.999 ≈ 14.000
+```bash
+pip install pylab-science
+python examples/pylab_demo.py
 ```
 
-运行 `python examples/h2o_study.py` 可导出 2×3 研究图版、饱和曲线 CSV、红外谱 CSV 与结构化结果 JSON。详见 [H₂O 专项研究文档](docs/H2O_STUDY.md)。
+| 段落 | 模块 | 实测结果 |
+| --- | --- | --- |
+| ① 动力学 + 守恒量 | `kinetics.reactor` | 经典 Robertson（BDF）：`A(40)=0.715828, B=9.186e-06, C=0.284163`；守恒量 `A+B+C`，最大漂移 `4.44e-16` |
+| ② 速率约定对照 | `kinetics.reactor` | 文献 Σν=0 口径与严格计量 `2B→C` 属不同体系；后者无线性守恒量，非空转漏检 |
+| ③ 光谱模拟 | `spectroscopy` | 800 点双峰红外，`find_peaks` 定位 3319.4 / 3399.5 cm⁻¹ |
+| ④ 热力学 | `thermo` | 水 373.15 K → 101336.5 Pa；ΔG°=237.13 kJ/mol → K=2.862e-42；超区间 `ValidationError` 拦截 |
 
-### 与真实权威数据对比
+原「专项研究」案例（H₂O 相平衡与权威数据验证、乙醇 / KCl / MnO₂ 多物质验证）作为 Demo 案例保留在 `examples/` 中，对应报告归档于 `docs/demos/`。完整运行方式与产物说明见 [`docs/DEMOS.md`](docs/DEMOS.md)。
 
-`pylab.research.h2o_validation` 内嵌 11 组权威参考数据集（IAPWS-IF97 / IAPWS-95 / IAPWS-2024 / IAPWS R1-76 / NIST-JANAF / NIST JRES / CRC），对 18 组指标、94 个参考点执行逐点误差统计与 A/B/C/D 分级：
+## 教程与模块覆盖
 
-```python
-import pylab_science as pl
-
-v = pl.research.h2o_validation
-report = v.validate_all(tolerance=2.0)
-print(report.summary_table())          # 18 组 MAPE / 最大误差 / 等级
-print(report.conclusions)              # 自动定量结论
-print(v.compare_saturation_pressure().mape)  # 0.0042%（A 级）
-```
-
-关键实测结论：饱和蒸气压 MAPE **0.0042%**、密度 **0.0056%**、表面张力 **0.0360%**、pKw **0.0630%**、标准生成焓 **0.0000%**；Vogel 黏度式 80 °C 偏差 −3.44%（C 级），Watson 汽化焓 0 °C 偏差 +1.57%（B 级）。运行 `python examples/h2o_validation.py` 导出对比图版、误差图、CSV 明细与 JSON 报告，详见 [H₂O 真实数据对比验证报告](docs/H2O_VALIDATION.md)。
-
-### 多物质真实数据验证：乙醇 / KCl / MnO₂
-
-`pylab.research.materials` 提供通用估算模型（晶胞密度、Born-Landé / Kapustinskii 晶格能、Rackett 液体密度、van't Hoff 溶解度、Arrhenius 黏度、Dulong-Petit 热容、分解平衡温度等）；`pylab.research.substance_validation` 内嵌 17 组 NIST / CRC / Lange's / Perry / JANAF 权威基准，对三种物质共 17 组指标、50 个参考点执行逐点误差统计与 A/B/C/D 分级：
-
-```python
-import pylab_science as pl
-
-v = pl.research.substance_validation
-report = v.validate_all(tolerance=2.0)
-print(report.summary_table())          # 17 组 MAPE / 最大误差 / 等级
-print(v.validate_substance("kcl")["crystal_density"].grade)  # A
-print(v.calculate("kcl_solubility", 298.15))                 # 25 °C 溶解度 g/100g H2O
-```
-
-关键实测结论：KCl 晶胞密度偏差 **0.396%**（A 级）、乙醇汽化焓 **0.060%**（A 级）、乙醇燃烧焓 **0.031%**（A 级）；乙醇 Rackett 密度 MAPE **2.596%**、KCl Born-Landé 晶格能偏低 **4.053%**、MnO₂ 晶胞 X 射线密度高于体积密度 **3.188%**、MnO₂ 一阶分解温度偏低 **6.201%**、Dulong-Petit 高估 MnO₂ 热容 **38.318%**。运行 `python examples/substance_validation.py` 导出对比图版与误差报告，详见 [多物质真实数据验证报告](docs/SUBSTANCE_VALIDATION.md)。
-
-### CSV / JSON / Matplotlib 产物集成与整理
-
-0.5.0 起内置 `io.artifacts`（亦可通过 `import pylib as pl; pl.artifacts` 访问），将全部 CSV 表格、JSON 报告与 Matplotlib 图版纳入统一读写、分类整理、清单登记与 SHA-256 完整性校验流程：
-
-```python
-import pylib as pl
-
-# 一站式整理 outputs/ → artifacts/，生成 manifest.json / manifest.csv 与 Matplotlib 汇总图版
-bundle = pl.artifacts.export_bundle("outputs", "artifacts")
-bundle.validate()
-
-# 从 CSV 直接绘图、统计验证评级分布
-pl.artifacts.plot_csv_series("artifacts/h2o/h2o_saturation.csv", log_y=True)
-pl.artifacts.plot_grade_overview("artifacts/h2o_validation/h2o_validation_summary.csv")
-```
-
-整理后的 `artifacts/` 共 **15 件产物**（CSV 6、JSON 3、图版 6），按 `h2o`、`h2o_validation`、`substance_validation`、`overview` 分组，并附 `manifest.json` / `manifest.csv` 与 `artifacts_overview.png`；原始 `outputs/` 保留不变。详见 [产物集成与整理说明](docs/ARTIFACTS.md)。
+规范化教程 [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) 按 16 个模块逐节覆盖全部公开 API：`core`（基础设施）、`linalg`（稠密 / 稀疏 / 迭代）、`ode`、`calculus`、`signal`（FFT / 功率谱 / 降噪）、`structure`、`thermo`、`kinetics`、`spectroscopy`、`data`、`io`、`plotting`、`adapters`、`research`、`compat`、`cli`。
 
 ---
 
@@ -273,18 +230,16 @@ pl.artifacts.plot_grade_overview("artifacts/h2o_validation/h2o_validation_summar
 | `structure` | 元素与分子式解析（含括号）、键长 / 键角 / 二面角、质心、回转半径、Kabsch 对齐、RMSD | `Formula`、`molecular_weight`、`distance`、`dihedral`、`kabsch_align`、`rmsd` |
 | `spectroscopy` | `Spectrum` 预处理与峰检测、高斯 / 洛伦兹 / Voigt 线型、红外与核磁模拟、Beer-Lambert、多峰拟合 | `Spectrum.find_peaks`、`voigt`、`simulate_ir_peaks`、`nmr_multiplet`、`fit_peaks` |
 | `kinetics` | Arrhenius 方程、积分速率律、半衰期、多反应 ODE 反应器、化学平衡、酸碱滴定曲线 | `arrhenius_rate`、`arrhenius_fit`、`integrated_rate_law`、`solve_reactor`、`solve_equilibrium`、`titration_curve` |
-| `linalg` | 通用稠密线性代数：线性方程组、逆、行列式、特征值、SVD、QR、Cholesky、最小二乘、范数与条件数 | `solve`、`inv`、`det`、`eig`、`eigh`、`svd`、`qr`、`cholesky`、`lstsq`、`norm`、`rank`、`cond`、`matmul` |
-| `signal` | FFT / IFFT、实序列变换、二维 FFT、频率轴、单边功率谱与谱振幅 | `fft`、`ifft`、`rfft`、`irfft`、`fft2`、`fftfreq`、`rfftfreq`、`fftshift`、`power_spectrum`、`next_fast_len` |
+| `linalg` | 稠密 / 稀疏 / 迭代线性代数：方程组、分解、最小二乘、Kronecker 与叉积、稀疏直接法与 CG/BICGSTAB/GMRES | `solve`、`inv`、`det`、`eig`、`eigh`、`svd`、`qr`、`cholesky`、`lstsq`、`kron`、`cross`、`trace`、`matrix_power`、`sparse_matrix`、`spsolve`、`cg` |
+| `ode` | 通用 ODE 求解与固定步长积分器 | `solve`、`euler`、`rk4`、`ODEResult` |
+| `calculus` | 数值微分、积分、求根与插值 | `derivative`、`second_derivative`、`gradient`、`integrate`、`integrate_values`、`find_root`、`newton_root`、`interpolate` |
+| `signal` | FFT / IFFT、实序列与二维变换、频率轴、单边功率谱、降噪滤波 | `fft`、`ifft`、`rfft`、`irfft`、`fft2`、`fftfreq`、`rfftfreq`、`fftshift`、`power_spectrum`、`next_fast_len`、`moving_average`、`savgol_denoise`、`median_filter`、`lowpass_filter` |
 | `adapters` | 外部库适配器与能力发现，内置回退实现；已安装后端走真实调用 | `PeriodicTableAdapter`、`ThermoPropertyAdapter`、`SmilesAdapter`、`ASEAdapter`、`CanteraAdapter` |
 | `plotting` | 出版级样式、谱图 / 动力学 / 滴定 / 相曲线 / 反应能量图、图像导出 | `set_style`、`plot_spectrum`、`plot_titration`、`save_figure` |
 | `data` | 内置元素表、Antoine 系数、标准热化学数据、红外基团表 | `get_element`、`get_antoine`、`get_thermo`、`IR_GROUPS` |
 | `io` | CSV 谱图、XYZ 坐标、JSON 结果读写；CSV/JSON/Matplotlib 产物统一整理、清单与校验 | `load_spectrum_csv`、`load_xyz`、`save_results_json`、`write_csv`、`read_csv`、`write_json`、`read_json`、`export_bundle`、`validate_bundle`、`plot_csv_series`、`plot_artifact_summary` |
 | `compat` | `matplotlib.pylab` 显式迁移入口 | `get_matplotlib_pylab` |
-| `research.h2o` | H₂O 相平衡、液态物性、生成热化学、自偶电离、状态方程对比、红外光谱 | `study`、`saturation_pressure`、`liquid_properties`、`ionization`、`formation_thermodynamics`、`eos_comparison`、`ir_spectrum` |
-| `research.h2o_validation` | 11 组权威参考数据、逐点误差统计、A/B/C/D 分级与自动结论 | `validate_all`、`compare_series`、`compare_saturation_pressure`、`compare_viscosity`、`compare_thermochemistry`、`compare_eos`、`get_reference` |
-| `research.materials` | 通用材料模型：晶胞密度、晶格能、Rackett 密度、van't Hoff 溶解度、Arrhenius 黏度、Dulong-Petit 热容、分解平衡温度 | `crystal_density`、`born_lande_lattice_energy`、`kapustinskii_lattice_energy`、`rackett_liquid_density`、`vant_hoff_solubility`、`thermal_decomposition_temperature` |
-| `research.substance_validation` | 乙醇 / KCl / MnO₂ 的 17 组权威真实数据对比与误差分级 | `validate_all`、`validate_substance`、`calculate`、`compare_molar_mass`、`compare_kcl_lattice_energy`、`compare_mno2_decomposition_temperature` |
-
+| `research` | 专题模型（统一以 Demo 案例收录，见 [Demo 演示](docs/DEMOS.md)） | `h2o.study`、`h2o_validation.validate_all`、`materials.crystal_density`、`substance_validation.validate_all` |
 ### 异常语义
 
 | 异常类 | 触发场景 |
@@ -320,9 +275,10 @@ pylib-check version    # 兼容别名，与 pylab-check 完全一致
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 分层架构、包布局、后端降级与扩展机制 |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | 分领域实战教程与完整示例 |
 | [docs/API_REFERENCE.md](docs/API_REFERENCE.md) | 全部公开 API 签名、参数、返回与异常 |
-| [docs/H2O_STUDY.md](docs/H2O_STUDY.md) | H₂O 专项研究模型、公式、适用范围与研究结论 |
-| [docs/H2O_VALIDATION.md](docs/H2O_VALIDATION.md) | H₂O 与 IAPWS / NIST / CRC 真实数据逐点对比、误差成因与改进建议 |
-| [docs/SUBSTANCE_VALIDATION.md](docs/SUBSTANCE_VALIDATION.md) | 乙醇 / KCl / MnO₂ 与 NIST / CRC / Perry / JANAF 真实数据对比、物理解读与改进建议 |
+| [docs/DEMOS.md](docs/DEMOS.md) | Demo 总览与专项案例归档索引 |
+| [docs/demos/H2O_STUDY.md](docs/demos/H2O_STUDY.md) | H₂O 模型研究 Demo 报告 |
+| [docs/demos/H2O_VALIDATION.md](docs/demos/H2O_VALIDATION.md) | H₂O 权威数据验证 Demo 报告 |
+| [docs/demos/SUBSTANCE_VALIDATION.md](docs/demos/SUBSTANCE_VALIDATION.md) | 乙醇 / KCl / MnO₂ 验证 Demo 报告 |
 | [docs/ARTIFACTS.md](docs/ARTIFACTS.md) | CSV / JSON / Matplotlib 产物集成、目录整理、清单与 SHA-256 校验、`pylib` 兼容入口 |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | 开发规范、逐行注释约定、测试与发布流程 |
 | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | 贡献流程与代码审查要求 |
@@ -342,11 +298,13 @@ pylab-science/
 ├── MANIFEST.in             # 源码分发包含清单
 ├── pyproject.toml          # PEP 621 打包元数据与工具配置
 ├── docs/                   # 完整文档体系
-├── examples/demo.py        # 全功能演示脚本
-├── examples/h2o_study.py   # H₂O 专项研究与图版导出
-├── examples/h2o_validation.py  # H₂O 真实数据对比图版与误差报告导出
-├── examples/substance_validation.py  # 乙醇 / KCl / MnO2 多物质对比图版与报告导出
+├── examples/pylab_demo.py  # 四段式综合演示（动力学+守恒量 / 光谱 / 热力学）
+├── examples/demo.py        # 全功能冒烟演示脚本
+├── examples/h2o_study.py   # H₂O 研究 Demo 与图版导出
+├── examples/h2o_validation.py  # H₂O 权威数据验证 Demo
+├── examples/substance_validation.py  # 乙醇 / KCl / MnO2 多物质验证 Demo
 ├── examples/artifacts_integration.py  # CSV / JSON / Matplotlib 产物集成与整理演示
+├── docs/demos/             # 专项研究 Demo 报告归档
 ├── outputs/                # 原始研究与验证产物（图版、CSV、JSON，保留不删除）
 ├── artifacts/              # 按主题整理后的统一产物、清单与汇总图版
 ├── tests/                  # 全量 pytest 测试程序
@@ -377,11 +335,12 @@ pylab-science/
 ```bash
 cd pylab-science
 pip install -e '.[dev]'
-pytest -q                                  # 125 个用例，覆盖正常路径与错误抛出
-python examples/demo.py                    # 全功能演示，导出 outputs/pylab_demo.png
-python examples/h2o_study.py               # H₂O 专项研究，导出图版与数据
-python examples/h2o_validation.py          # H₂O 真实数据对比，导出对比图版与误差报告
-python examples/substance_validation.py    # 乙醇 / KCl / MnO2 对比，导出图版与误差报告
+pytest -q                                  # 217 个用例，覆盖正常路径与错误抛出
+python examples/pylab_demo.py              # 四段式综合演示，导出 outputs/pylab_demo_figure.png
+python examples/demo.py                    # 全功能冒烟，导出 outputs/pylab_demo.png
+python examples/h2o_study.py               # H₂O 研究 Demo
+python examples/h2o_validation.py          # H₂O 权威数据验证 Demo
+python examples/substance_validation.py    # 乙醇 / KCl / MnO2 验证 Demo
 python examples/artifacts_integration.py   # CSV / JSON / Matplotlib 产物集成与整理演示
 pylab-check backends                       # 后端自检
 ```
@@ -407,7 +366,7 @@ twine upload dist/*             # 上传至 PyPI（需凭据）
 发布前检查清单：
 
 1. `pyproject.toml` 中的 `version` 与 `docs/CHANGELOG.md` 一致；
-2. `LICENSE` 中的版权年份与作者 `jinhao mo` 正确；
+2. `LICENSE` 中的版权年份与作者 `莫谨豪` 正确；
 3. `README.md` 与 `docs/` 的示例均可实际运行；
 4. `pytest -q` 全绿且逐行注释校验为 0 行未注释；
 5. `twine check dist/*` 无警告。
@@ -434,6 +393,6 @@ twine upload dist/*             # 上传至 PyPI（需凭据）
 
 **MIT License** — 详见 [LICENSE](LICENSE)。
 
-Copyright (c) 2027 **jinhao mo**
+Copyright (c) 2027 **莫谨豪**
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.

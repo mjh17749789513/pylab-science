@@ -1,6 +1,6 @@
 # API 参考手册
 
-> 项目：`pylab-science` 0.6.8 ｜ 作者：jinhao mo ｜ 许可证：MIT
+> 项目：`pylab-science` 0.6.9 ｜ 作者：莫谨豪 ｜ 许可证：MIT
 
 本文列出全部 14 个子包的公开 API 签名、参数语义、返回值与异常。除非特别说明：
 
@@ -356,7 +356,7 @@ import pylab_science as pl
 
 ---
 
-## 11. `research.h2o` — H₂O 专项研究
+## 11. `research.h2o` — Demo 案例：H₂O 模型
 
 特征常数：`H2O_MOLAR_MASS`（18.01528e-3 kg/mol）、`H2O_TRIPLE_POINT`（273.16 K, 611.657 Pa）、`H2O_NORMAL_BOILING_POINT`（373.124 K）、`H2O_MELTING_POINT`（273.15 K）、`H2O_DENSITY_MAX_T`（277.13 K）、`H2O_CRITICAL_POINT`（647.096 K, 22.064 MPa）、`H2O_IR_PEAKS`（3400 / 1640 / 700 cm⁻¹）。
 
@@ -379,13 +379,13 @@ import pylab_science as pl
 
 `H2OStudyResult` 字段：`T`、`properties`、`formation`、`ionization`、`saturation`、`eos`、`spectrum`、`conclusions`。
 
-详细公式、适用范围与实测结论见 [H2O_STUDY.md](H2O_STUDY.md)。
+详细公式、适用范围与实测结论见 [demos/H2O_STUDY.md](demos/H2O_STUDY.md)。
 
 ---
 
-## 12. `research.h2o_validation` — H₂O 真实数据对比验证
+## 12. `research.h2o_validation` — Demo 案例：H₂O 权威数据验证
 
-内嵌 11 组权威参考数据集，提供逐点误差统计、A/B/C/D 精度分级与自动结论。详细误差表、成因与参考链接见 [H2O_VALIDATION.md](H2O_VALIDATION.md)。
+内嵌 11 组权威参考数据集，提供逐点误差统计、A/B/C/D 精度分级与自动结论。详细误差表、成因与参考链接见 [demos/H2O_VALIDATION.md](demos/H2O_VALIDATION.md)。
 
 ### 数据模型
 
@@ -427,7 +427,7 @@ import pylab_science as pl
 
 ## 13. `research.materials` 与 `research.substance_validation`
 
-`materials` 提供与具体物质解耦的通用物性估算模型，全部返回 SI 单位；`substance_validation` 内嵌 17 组 NIST / CRC / Lange's / Perry / JANAF 权威基准，复用 `h2o_validation.compare_series` 对乙醇、KCl、MnO₂ 执行逐点误差统计与分级。详细误差表与物理解读见 [SUBSTANCE_VALIDATION.md](SUBSTANCE_VALIDATION.md)。
+`materials` 提供与具体物质解耦的通用物性估算模型，全部返回 SI 单位；`substance_validation` 内嵌 17 组 NIST / CRC / Lange's / Perry / JANAF 权威基准，复用 `h2o_validation.compare_series` 对乙醇、KCl、MnO₂ 执行逐点误差统计与分级。详细误差表与物理解读见 [demos/SUBSTANCE_VALIDATION.md](demos/SUBSTANCE_VALIDATION.md)。
 
 ### `research.materials` 公开函数
 
@@ -498,6 +498,7 @@ mat.oxidation_number({"Na": 1, "H": 1, "C": 1, "O": 3}, "C",
 | `cholesky` | `cholesky(A)` | `ndarray` | 对称正定矩阵的下三角因子 `L`（`A = L·Lᵀ`） |
 | `lstsq` | `lstsq(A, b, *, rcond=None)` | `LeastSquaresResult` | 最小二乘解 `x`、残差平方和、秩与奇异值 |
 | `matmul` | `matmul(A, B)` | `ndarray` | 矩阵乘法，支持矩阵-矩阵、矩阵-向量与向量内积 |
+| `trace` / `kron` / `cross` / `matrix_power` | `trace(A)`、`kron(A, B)`、`cross(a, b)`、`matrix_power(A, n)` | `float` / `ndarray` | 迹、Kronecker 积、三维向量叉积、整数次矩阵幂 |
 
 **稀疏矩阵与迭代求解器（`linalg.sparse`，0.6.0 新增）**：
 
@@ -562,7 +563,47 @@ spec = pl.signal.rfft(signal)                            # 长度 501 的复数�
 back = pl.signal.irfft(spec, n=n)                        # 逆变换复原
 ```
 
+**降噪滤波（`signal.denoise`，0.6.3 新增）**：
+
+| API | 签名 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| `moving_average` | `moving_average(y, window)` | `ndarray` | 滑动平均，窗口为正奇数或正整数，端点长度保持 |
+| `savgol_denoise` | `savgol_denoise(y, window_length, polyorder=2)` | `ndarray` | Savitzky-Golay 平滑，要求 `window_length > polyorder` 且为奇数 |
+| `median_filter` | `median_filter(y, kernel_size=3)` | `ndarray` | 中值滤波，抑制脉冲噪声 |
+| `lowpass_filter` | `lowpass_filter(y, fs, cutoff, order=4)` | `ndarray` | Butterworth 低通（零相位 `filtfilt`），要求 `0 < cutoff < fs/2` |
+
 异常语义：空序列、NaN/Inf、非一维输入（`power_spectrum`）、`rfft` 接收复数、非法 `window`/`scaling`/`norm`/`n` 均抛 `ValidationError`。
+
+---
+
+## 16. `ode` — 通用微分方程
+
+| API | 签名 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| `solve` | `solve(f, t_span, y0, method="rk45", *, t_eval=None, rtol=1e-6, atol=1e-9, max_step=inf)` | `ODEResult` | 封装 `scipy.integrate.solve_ivp`，方法名大小写不敏感（`rk45`/`rk23`/`dop853`/`radau`/`bdf`/`lsoda`），失败抛 `ConvergenceError` |
+| `euler` | `euler(f, t_span, y0, n_steps)` | `ODEResult` | 显式欧拉固定步长积分，`n_steps >= 1` |
+| `rk4` | `rk4(f, t_span, y0, n_steps)` | `ODEResult` | 经典四阶 Runge-Kutta 固定步长积分 |
+
+`ODEResult(t, y, success, message, nfev)` 中 `t` 为 1 维时间数组、`y` 形状为 `(n_species, n_steps)`。
+
+---
+
+## 17. `calculus` — 数值微积分
+
+| API | 签名 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| `derivative` | `derivative(f, x, *, dx=1e-6)` | `float` | 中心差分一阶导数 |
+| `second_derivative` | `second_derivative(f, x, *, dx=1e-4)` | `float` | 中心差分二阶导数 |
+| `gradient` | `gradient(y, x=None, *, dx=1.0)` | `ndarray` | `np.gradient(..., edge_order=2)` 数值梯度 |
+| `integrate` | `integrate(f, a, b, *, n=1000, method="simpson")` | `float` | Simpson / 梯形数值积分 |
+| `integrate_values` | `integrate_values(y, x=None, *, dx=1.0, method="simpson")` | `float` | 离散采样点积分 |
+| `find_root` | `find_root(f, a, b, *, xtol=2e-12)` | `float` | `scipy.optimize.brentq` 括号求根 |
+| `newton_root` | `newton_root(f, x0, fprime=None, *, tol=1e-10, maxiter=100)` | `float` | Newton 求根，不收敛抛 `ConvergenceError` |
+| `interpolate` | `interpolate(x, y, x_new, method="cubic")` | `ndarray` | `CubicSpline` 或线性插值 |
+
+---
+
+## 18. 错误码与诊断约定
 
 ---
 

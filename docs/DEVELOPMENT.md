@@ -1,6 +1,6 @@
 # 开发规范与发布手册
 
-> 维护者：jinhao mo ｜ 适用版本：0.6.8+
+> 维护者：莫谨豪 ｜ 适用版本：0.6.9+
 
 ## 1. 开发环境搭建
 
@@ -99,7 +99,7 @@ pytest -q -k dimensionality                 # 关键字筛选
 `pyproject.toml` 遵循 PEP 621 / PEP 639：
 
 - `name = "pylab-science"`、`version` 采用语义化版本 `MAJOR.MINOR.PATCH`；
-- `authors` 与 `maintainers` 为 `jinhao mo`；
+- `authors` 与 `maintainers` 为 `莫谨豪`；
 - `license = "MIT"`、`license-files = ["LICENSE"]`；
 - `readme = { file = "README.md", content-type = "text/markdown" }`；
 - `dependencies` 只包含必需依赖；可选库放在 `[project.optional-dependencies]`；

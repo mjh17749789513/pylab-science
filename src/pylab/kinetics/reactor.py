@@ -41,6 +41,11 @@ def _conservation_laws(species_list: list[str], stoich_matrix: np.ndarray) -> li
 
     例如 2B→C 的计量矩阵（ν_B=-2, ν_C=+1）导出 B + 2C = const（原子守恒），
     而 B + C 并非守恒量——摩尔总浓度会因 2 分子合成 1 分子而减半。
+
+    总摩尔守恒判据：若计量矩阵每一列（每个反应）的系数和 Σ_i ν_i,j = 0，
+    则 s = (1, 1, ..., 1) 必在左零空间中，即 Σ_i c_i 为守恒量；精确消元保证
+    该充要条件无遗漏（0.6.9 回归集）。反之，若任一反应列和不为零，则总摩尔
+    不守恒，此时守恒量列表可能为空，漂移检查不适用。
     """
     n_sp, n_rx = stoich_matrix.shape  # 物种数 × 反应数
     if n_sp == 0:  # 空物种
@@ -380,6 +385,8 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
     if laws:  # 存在守恒量时于 message 中列明，避免误把"摩尔总浓度"当守恒量
         exprs = [" + ".join(f"{c:g}·{s}" if abs(c - 1.0) > 1e-12 else s for s, c in law.items()) for law in laws]  # 格式化表达式
         notes.append("计量守恒量：" + "；".join(exprs))  # 附注实际守恒关系
+    else:  # 无线性守恒量（0.6.9）：显式声明，避免 drift=0 被误读为"漂移检查已通过"
+        notes.append("无计量线性守恒量（计量矩阵列和存在非零项；守恒量漂移检查不适用）")
     if drift > _INVARIANT_DRIFT_WARN:  # 真实数值漂移超阈值
         notes.append(f"警告：计量守恒量最大相对漂移 {drift:.3g} 超过 {_INVARIANT_DRIFT_WARN:g}，"
                      "请检查求解器容差、计量口径或反应划分")  # 数值失真告警

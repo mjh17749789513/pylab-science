@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pylab-science"
-version = "0.6.8"
+version = "0.6.9"
 description = "集成 NumPy、SciPy、Matplotlib 与物理化学库生态的第三方科学计算库"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "jinhao mo" }]
-maintainers = [{ name = "jinhao mo" }]
+authors = [{ name = "莫谨豪" }]
+maintainers = [{ name = "莫谨豪" }]
 keywords = [
     "pylab", "pylib", "physics", "chemistry", "physical-chemistry", "thermodynamics",
     "spectroscopy", "kinetics", "molecular-structure", "scientific-computing",

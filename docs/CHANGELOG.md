@@ -2,12 +2,22 @@
 
 本项目遵循 [语义化版本 2.0.0](https://semver.org/lang/zh-CN/)。
 
+## [0.6.9] - 2027-01-02
+
+### 修复（空守恒集诊断）与文档规范化
+
+- **空守恒集显式告知**：0.6.8 精确有理数消元在 `conserved_quantities=[]` 时 `invariant_drift=0.0`，容易被误读为"漂移检查已通过"。0.6.9 起在 `ReactorResult.message` 中明确写入「无计量线性守恒量（计量矩阵列和存在非零项；守恒量漂移检查不适用）」，并在 `_conservation_laws` docstring 中补充总摩尔守恒充要判据（每列 `Σ_i ν_i,j = 0` ⟹ `Σ_i c_i` 必在左零空间且必被检出）。
+- **守恒量判据回归**：新增 `tests/test_conservation_laws_069.py`（5 项：经典 Robertson 守恒量 `A+B+C` 与漂移 `4.44e-16`、严格计量 `2B→C` 空守恒集与显式提示、500 例随机列和为零矩阵的总摩尔守恒张成属性测试、单反应守恒基精确性）；测试总数 **217**，全部通过。
+- **Demo 统一化**：新增四段式演示 `examples/pylab_demo.py`（动力学与守恒量诊断 / 速率约定对照 / 光谱双峰定位 / 热力学与异常防护，导出 `outputs/pylab_demo_figure.png`）；原「专项研究」案例统一归入 Demo 体系，三份报告迁至 `docs/demos/`，新增 `docs/DEMOS.md` 索引。
+- **教程规范化**：重写 `docs/USER_GUIDE.md`，按 16 个模块逐节覆盖 `core`、`linalg`、`ode`、`calculus`、`signal`、`structure`、`thermo`、`kinetics`、`spectroscopy`、`data`、`io`、`plotting`、`adapters`、`research`、`compat`、`cli` 全部公开 API；同步 `docs/INDEX.md`、`README.md`、`docs/API_REFERENCE.md`（补 `ode`、`calculus`、`signal.denoise`、`linalg` 新函数），并统一作者署名为「莫谨豪」、版本号为 `0.6.9`。
+- **Demo 计量口径说明**：用户 Demo 中 `"r1": {"B": -2, "C": 1}` 与 `"r2": {"B": -1, "A": 1, "C": -1}` 的列和为 `-1/-1/0`，故 `A+B+C` 并非该体系守恒量、`conserved_quantities=[]` 属数学正确而非 0.6.8 漏检；若要复现经典 Robertson 总摩尔守恒，应使用 `C` 作催化剂的 `{"B": -1, "A": 1}` + `order={"B": 1, "C": 1}` 与 `{"B": -1, "C": 1}` + `order={"B": 2}`。
+
 ## [0.6.8] - 2027-01-01
 
 ### 修复（多反应守恒量漏检）
 
 - **重写守恒量推导算法**：0.6.7 采用浮点 SVD 零空间基 + 小整数组合搜索（±2 倍、1..12 约分），在多反应体系下因零空间基被任意正交旋转、所需组合系数超出搜索范围而漏检（随机 5000 例扫描漏检 149 例，典型如 `A+B→C, C→A+B, A→D, D→A` 返回浮点系数）。0.6.8 改为**精确有理数高斯-约当消元**（`Fraction.limit_denominator(10**6)` + 清分母约分 + L1 格基简化），直接产出完整、精确、整洁的整数守恒基；同一 5000 例扫描漏检 **0**。
-- **回归测试**：新增 `tests/test_conservation_laws_068.py`（9 项：耦合四反应整数守恒基、6 组历史漏检矩阵、300 例固定种子随机完整性/正交性/整数性属性测试、多反应 `solve_reactor` 守恒报告）；测试总数 **214**，全部通过。
+- **回归测试**：新增 `tests/test_conservation_laws_068.py`（9 项：耦合四反应整数守恒基、6 组历史漏检矩阵、300 例固定种子随机完整性/正交性/整数性属性测试、多反应 `solve_reactor` 守恒报告）；测试总数 **212**，全部通过。
 
 ## [0.6.7] - 2027-01-01
 
@@ -16,7 +26,7 @@
 - **守恒量自动推导**：`solve_reactor` 由化学计量矩阵左零空间（SVD）推导全部独立线性守恒量 `s·c = const`，写入 `ReactorResult.conserved_quantities`，并在 `message` 中以可读形式列出（如 `2B→C, ν=(-2,+1)` 导出 `B + 2·C`，经典 Robertson 导出 `A + B + 2·C`）。新增 `ReactorResult.invariant_drift` 报告沿轨迹的最大相对漂移，超过 `1e-5` 时在 `message` 中告警，用以识别真实的数值失真。
 - **守恒量语义澄清**：`2B→C`（`ν_B=-2, ν_C=+1`）的摩尔总浓度 `B+C` 从 1 降至 0.5 是**化学计量决定的**（2 分子合成 1 分子），守恒量是原子数 `B+2C=1`；显式传 `order={'B':2}` 结果逐位相同，证明与级数推断无关。若需摩尔总浓度恒定，应使用 `ν_B=-1, ν_C=+1` 配 `order={'B':2}` 的有效速率律。docstring 明确说明不应按单步反应进度截断 `r·dt`（会改变原 ODE 的解）。
 - **实测归因**：最小复现 `B(40)=4.48102334e-10, C(40)=0.5, Σc=0.5` 逐位命中报告；pylab 与同方程 scipy 直调相对误差 ≤ 4×10⁻¹⁶，截断零次触发；解析解 `B=1/(1+2kt)`、`C=(1-B)/2` 完全吻合，无反应进度越界或数值积分失真。
-- **回归测试**：新增 `tests/test_conservation_laws_067.py`（13 项：2B→C 解析解、显式 order 等价性、两种计量表示、Robertson 守恒量与 scipy 对照、多求解器/容差漂移稳定性、纯生成无守恒量、辅助函数边界）；测试总数 **205**，全部通过。
+- **回归测试**：新增 `tests/test_conservation_laws_067.py`（13 项：2B→C 解析解、显式 order 等价性、两种计量表示、Robertson 守恒量与 scipy 对照、多求解器/容差漂移稳定性、纯生成无守恒量、辅助函数边界）；测试总数 **203**，全部通过。
 
 ## [0.6.6] - 2027-01-01
 

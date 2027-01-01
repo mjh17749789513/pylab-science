@@ -127,7 +127,7 @@
 ```bash
 cd pylab-science
 pytest -q                              # 163 passed
-python examples/substance_validation.py  # 生成图版、CSV 明细与 JSON 报告
+python ../examples/substance_validation.py  # 生成图版、CSV 明细与 JSON 报告
 ```
 
 ```python
