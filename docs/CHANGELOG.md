@@ -2,6 +2,12 @@
 
 本项目遵循 [语义化版本 2.0.0](https://semver.org/lang/zh-CN/)。
 
+## [0.6.2] - 2027-01-01
+
+### 元数据
+
+- **仓库链接修正**：`pyproject.toml` 的 `project_urls`（Homepage / Documentation / Repository / Issues / Changelog）原指向 `github.com/jinhao-mo/pylab-science`（不存在的仓库，随 0.6.1 带出），现全部修正为 `github.com/mjh17749789513/pylab-science`；README 与贡献指南中的克隆地址同步修正。0.6.2 的代码与 0.6.1 完全一致，仅为修正 PyPI 侧栏元数据而发布。
+
 ## [0.6.1] - 2027-01-01
 
 ### 修复（依据社区缺陷报告，经实测核实后修复）
@@ -17,7 +23,7 @@
 
 ### 文档（原报告 Issue 5）
 
-- README 首屏新增与 `matplotlib.pylab` 的辨析说明；`keywords` 已含 `physical-chemistry` / `thermodynamics`（0.6.1 已满足，予以确认）。
+- README 首屏新增与 `matplotlib.pylab` 的辨析说明；`keywords` 已含 `physical-chemistry` / `thermodynamics`（0.6.0 已满足，予以确认）。
 
 ### 缺陷报告核实说明（原报告 Issue 1 / Issue 2 未复现）
 
@@ -28,7 +34,7 @@
 
 - 新增 `tests/test_thermo_061.py`（8 项回归：Antoine 沸点换算、SI 契约一致性、字符串温度、燃烧量级对数域、符号约定、常规反应兼容、物种注册、注册物种参与反应）；测试总数增至 **133**，全部通过。
 
-## [0.6.1] - 2027-01-01
+## [0.6.0] - 2027-01-01
 
 ### 新增
 
@@ -78,7 +84,7 @@
 
 - 全部产物通过 `validate_bundle` 存在性与 SHA-256 校验；测试总数增至 115，全部通过；5 个示例脚本在 Windows 下无需改路径即可直接运行；pint/thermo/RDKit/ASE/Cantera 五个可选后端的真实调用路径全部验证通过。
 
-[0.5.0]: https://github.com/jinhao-mo/pylab-science/releases/tag/v0.5.0
+[0.5.0]: https://github.com/mjh17749789513/pylab-science/releases/tag/v0.5.0
 
 ## [0.4.0] - 2027-01-01
 
@@ -98,7 +104,7 @@
 
 - 等级分布 A=7、B=0、C=3、D=7；KCl 晶胞密度偏差 0.396%（A 级）、乙醇汽化焓 0.060%（A 级）、乙醇燃烧焓 0.031%（A 级）、KCl 溶解度 MAPE 0.997%（C 级）；MnO₂ 热容 Dulong-Petit 高估 38.32%（D 级），已如实记录模型局限与改进建议。
 
-[0.4.0]: https://github.com/jinhao-mo/pylab-science/releases/tag/v0.4.0
+[0.4.0]: https://github.com/mjh17749789513/pylab-science/releases/tag/v0.4.0
 
 ## [0.3.0] - 2027-01-01
 
@@ -117,7 +123,7 @@
 - A 级 13 项、B 级 2 项、C 级 3 项、D 级 0 项；饱和蒸气压 MAPE 0.0042%、密度 0.0056%、表面张力 0.0360%、pKw 0.0630%、标准生成焓 0.0000%。
 - 已如实记录 Vogel 黏度在 80 °C 偏差 −3.44%、Watson 汽化焓在 0 °C 偏差 +1.57%、pKw 误差对 Kw 的指数放大（约 4.6%）及改进建议。
 
-[0.3.0]: https://github.com/jinhao-mo/pylab-science/releases/tag/v0.3.0
+[0.3.0]: https://github.com/mjh17749789513/pylab-science/releases/tag/v0.3.0
 
 ## [0.2.0] - 2027-01-01
 
@@ -131,7 +137,7 @@
 
 - `validate_temperature` 增加带单位字符串解析；`ir_spectrum` 与 `saturation_curve` 修正 `Quantity` 输入先换算后数组化的顺序。
 
-[0.2.0]: https://github.com/jinhao-mo/pylab-science/releases/tag/v0.2.0
+[0.2.0]: https://github.com/mjh17749789513/pylab-science/releases/tag/v0.2.0
 
 ## [0.1.0] - 2027-01-01
 
@@ -162,4 +168,4 @@
 - 分发名 `pylab-science`，规范导入名 `pylab_science`；干净环境可直接 `import pylab`。
 - `project.urls` 中的 GitHub 地址为建议仓库路径，正式发布前可按实际托管地址调整。
 
-[0.1.0]: https://github.com/jinhao-mo/pylab-science/releases/tag/v0.1.0
+[0.1.0]: https://github.com/mjh17749789513/pylab-science/releases/tag/v0.1.0

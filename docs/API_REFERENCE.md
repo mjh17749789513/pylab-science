@@ -1,6 +1,6 @@
 # API 参考手册
 
-> 项目：`pylab-science` 0.6.1 ｜ 作者：jinhao mo ｜ 许可证：MIT
+> 项目：`pylab-science` 0.6.2 ｜ 作者：jinhao mo ｜ 许可证：MIT
 
 本文列出全部 14 个子包的公开 API 签名、参数语义、返回值与异常。除非特别说明：
 
@@ -499,7 +499,7 @@ mat.oxidation_number({"Na": 1, "H": 1, "C": 1, "O": 3}, "C",
 | `lstsq` | `lstsq(A, b, *, rcond=None)` | `LeastSquaresResult` | 最小二乘解 `x`、残差平方和、秩与奇异值 |
 | `matmul` | `matmul(A, B)` | `ndarray` | 矩阵乘法，支持矩阵-矩阵、矩阵-向量与向量内积 |
 
-**稀疏矩阵与迭代求解器（`linalg.sparse`，0.6.1 新增）**：
+**稀疏矩阵与迭代求解器（`linalg.sparse`，0.6.0 新增）**：
 
 | API | 签名 | 返回 | 说明 |
 | --- | --- | --- | --- |

@@ -18,7 +18,7 @@
 ## 2. 开发流程
 
 ```bash
-git clone https://github.com/jinhao-mo/pylab-science.git
+git clone https://github.com/mjh17749789513/pylab-science.git
 cd pylab-science
 python -m venv .venv && source .venv/bin/activate
 pip install -e '.[dev]'

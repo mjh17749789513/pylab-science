@@ -2,6 +2,10 @@
 
 发布日期：2027-01-01 ｜ 许可证：MIT（版权持有人：莫谨豪）｜ Python ≥ 3.10 ｜ 核心依赖：NumPy / SciPy / Matplotlib
 
+## 0.6.2 元数据修正（2027-01-01）
+
+- `pyproject.toml` 的 `project_urls`（Homepage / Documentation / Repository / Issues / Changelog）修正为 `github.com/mjh17749789513/pylab-science`（0.6.1 误随 0.6.0 元数据带出死链）。**代码与 0.6.1 完全一致**，PyPI 侧栏链接自本版起生效。
+
 ## 0.6.1 修复与增强（2027-01-01）
 
 - **对数域平衡常数**：`ReactionResult` 新增 `log10_K` 字段。强放热/强吸热反应（|ΔG| 超出 exp 线性域）不再抛出 `ConvergenceError`，`K` 记为 `inf` / `0.0`，`log10_K` 始终给出精确有限值，`delta_H` / `delta_S` / `delta_G` 完整返回。
