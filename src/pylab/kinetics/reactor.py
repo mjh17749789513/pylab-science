@@ -136,7 +136,7 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
         ivp_atol = float(atol)  # 直接透传标量
     if not (isinstance(rtol, (int, float)) and rtol > 0):  # 检查相对容差为正
         raise ValidationError("rtol 必须为正数")  # 抛出容差异常
-    y_init = np.array([require_nonnegative(y0[s], f"y0[{s!r}]") for s in species_list], dtype=np.float64)  # 组装非负初值向量
+    y_init = np.atleast_1d(np.array([require_nonnegative(y0[s], f"y0[{s!r}]") for s in species_list], dtype=np.float64))  # 组装非负初值向量（防御性升维，杜绝 0 维数组）
     t0 = require_nonnegative(t_span[0], "t_span[0]")  # 校验起始时间
     t1 = require_positive(t_span[1], "t_span[1]")  # 校验终止时间
     if t1 <= t0:  # 检查终止时间大于起始时间
@@ -159,6 +159,11 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
     def rhs(_t, y):  # 定义 ODE 右端函数（预编译版本，无字典构造与名称查找）
         """按编译好的整数索引序列组装 dc/dt。"""  # 内部函数文档字符串
         eval_count[0] += 1  # 累计调用次数
+        raw_y = np.asarray(y, dtype=np.float64)  # 原始状态数组
+        if raw_y.ndim == 0:  # 0 维状态（异常输入防御）：广播到物种数，杜绝索引崩溃
+            y = np.full(len(species_list), float(raw_y), dtype=np.float64)  # 按物种数升维
+        else:  # 正常 1 维状态
+            y = np.atleast_1d(raw_y)  # 保证至少 1 维
         if max_steps is not None and eval_count[0] > max_steps:  # 超过步数上限
             raise ConvergenceError(  # 主动失败而非无限运行（缺陷报告 0.6.4 #2）
                 f"右端函数调用次数超过 max_steps={max_steps}，疑似刚性体系被非刚性求解器（如 RK45）积分；"
@@ -197,9 +202,12 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
     if not sol.success:  # 若求解失败
         raise ConvergenceError(f"反应器积分失败: {sol.message}")  # 抛出收敛异常
     notes: list[str] = []  # message 附注列表（截断/伪解/性能告警）
+    sol_y = np.atleast_2d(np.asarray(sol.y, dtype=np.float64))  # 统一为 (n_species, n_points) 结果矩阵（单物种/单点防御）
+    if sol_y.shape[0] < len(species_list):  # 结果行数不足（异常求解器输出防御）
+        sol_y = np.vstack([sol_y, np.zeros((len(species_list) - sol_y.shape[0], sol_y.shape[1]), dtype=np.float64)])
     if clip_negative:  # 结果阶段截断（输出保证非负）
-        neg_points = int(np.count_nonzero(sol.y < 0.0))  # 结果中负浓度数据点数
-        conc = {s: np.maximum(sol.y[i], 0.0) for i, s in enumerate(species_list)}  # 截断数值负浓度并组装字典
+        neg_points = int(np.count_nonzero(sol_y < 0.0))  # 结果中负浓度数据点数
+        conc = {s: np.maximum(sol_y[i], 0.0) for i, s in enumerate(species_list)}  # 截断数值负浓度并组装字典
         if neg_points:  # 结果含负值格点（缺陷报告 0.6.4 #4：截断透明化）
             notes.append(  # 追加说明
                 f"{neg_points} 个数据点的浓度为负值，已截断为 0（微小负值属刚性求解器正常现象；"
@@ -212,8 +220,8 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
                 "结果可能不可信（全负不动点伪解风险），请传 clip_negative=False 复核轨迹"
             )  # 附注内容
     else:  # 诊断模式：结果不做截断
-        neg_points = int(np.count_nonzero(sol.y < 0.0))  # 结果中负浓度数据点数
-        conc = {s: np.array(sol.y[i], dtype=np.float64, copy=True) for i, s in enumerate(species_list)}  # 直接返回原始数组
+        neg_points = int(np.count_nonzero(sol_y < 0.0))  # 结果中负浓度数据点数
+        conc = {s: np.array(sol_y[i], dtype=np.float64, copy=True) for i, s in enumerate(species_list)}  # 直接返回原始数组
         if neg_points:  # 结果含负浓度
             notes.append(f"clip_negative=False：结果含 {neg_points} 个负浓度数据点，未做截断")  # 附注说明
     if sol.nfev > 500_000:  # 右端调用次数过多（性能告警：容差标尺或求解器选择问题）
@@ -224,4 +232,4 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
     message = str(sol.message)  # 基础消息
     if notes:  # 存在附注
         message = f"{message}（{'；'.join(notes)}）"  # 以中文顿号连接附注
-    return ReactorResult(sol.t, conc, True, message)  # 返回结果对象
+    return ReactorResult(np.atleast_1d(np.asarray(sol.t, dtype=np.float64)), conc, True, message)  # 返回结果对象（时间数组保证 1 维）

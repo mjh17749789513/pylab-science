@@ -2,6 +2,15 @@
 
 发布日期：2027-01-01 ｜ 许可证：MIT（版权持有人：莫谨豪）｜ Python ≥ 3.10 ｜ 核心依赖：NumPy / SciPy / Matplotlib
 
+## 0.6.5 — 形状防御、导入遮蔽防护与单位语义透明化（2027-01-01）
+
+**修复与加固（社区全 API 扫描报告 4 项，逐条实测核实）**
+- **`solve_reactor` 形状防御（P0，官方 wheel 未复现崩溃）**：开发树与干净 PyPI 环境 6 种组合全部正常；仍对 `y_init` / `rhs` 输入 / `sol.y` / `sol.t` 全面 `atleast_1d`/`atleast_2d` 归一，0 维状态按物种数广播，杜绝 0 维索引崩溃
+- **导入遮蔽防护**：`pylab_science` 校验加载的 `pylab` 实现包路径必须属于本发行版，否则清缓存重导或抛出带路径诊断的 `ImportError`，防止外部旧版同名模块静默接管 API
+- **`arrhenius_fit` 单位契约透明化**：Ea 原本即 SI 单位 J/mol（85227.5 J/mol = 85.23 kJ/mol，与 `arrhenius_rate` 输入一致）；docstring 明确约定，新增 `return_quantity=True` 返回 `Quantity(Ea, "J/mol")` 可 `.to("kJ/mol")`
+- **`structure.angle` 苯环用法澄清**：以 b 为顶点，`angle(C6, C1, C2)` 给 120° 化学键角；以环心为顶点给 60° 中心角（等边三角形），非补角错误；docstring 增苯环示例与双断言回归；`vector_angle` 为三参别名
+- 新增 `tests/test_shape_and_smoke_065.py`（10 项，含 `examples/demo.py` 动力学算例出数冒烟），测试总数 177 → **187**，全部通过
+
 ## 0.6.4 — 反应器 ODE 可靠性修复（2027-01-01）
 
 **修复（社区缺陷报告 4 项，实测核实后处理）**

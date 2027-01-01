@@ -1,6 +1,6 @@
 # 用户指南
 
-> 作者：jinhao mo ｜ 版本：0.6.4 ｜ 配套示例：`examples/demo.py`
+> 作者：jinhao mo ｜ 版本：0.6.5 ｜ 配套示例：`examples/demo.py`
 
 本指南按「单位 → 热力学 → 结构 → 光谱 → 动力学 → 绘图 → 数据 IO → 异常处理」的顺序介绍 `pylab-science` 的日常用法。所有示例均基于 `import pylab_science as pl`。
 
@@ -225,7 +225,9 @@ print(fit.fitted)     # 拟合重建 Spectrum
 
 ```python
 k = pl.kinetics.arrhenius_rate(298.15, 1.0e10, 75_000.0)
-A_fit, Ea_fit, r2 = pl.kinetics.arrhenius_fit([298.15, 318.15, 338.15], [k1, k2, k3])
+A_fit, Ea_fit, r2 = pl.kinetics.arrhenius_fit([298.15, 318.15, 338.15], [k1, k2, k3])  # Ea 单位 J/mol（SI）
+A_fit, Ea_q, r2 = pl.kinetics.arrhenius_fit([298.15, 318.15, 338.15], [k1, k2, k3], return_quantity=True)
+print(Ea_q.to("kJ/mol"))  # 显式换算 kJ/mol，避免量级误读
 rate = pl.kinetics.rate_of_reaction(0.1, 0.2, 2)             # 速率律 v = k c^n
 c_t = pl.kinetics.integrated_rate_law(1.0, 0.2, 10.0, 1)     # 积分速率律
 t_half = pl.kinetics.half_life(1.0, 0.2, 1)                  # 半衰期

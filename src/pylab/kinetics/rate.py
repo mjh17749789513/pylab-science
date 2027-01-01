@@ -4,6 +4,7 @@ import numpy as np  # 导入 NumPy 用于数组与指数运算
 
 from ..core.constants import R  # 导入摩尔气体常数
 from ..core.exceptions import ValidationError  # 导入参数校验异常
+from ..core.units import Quantity  # 导入量纲类型
 from ..core.validate import as_array, require_nonnegative, require_positive  # 导入校验函数
 
 __all__ = ["arrhenius_rate", "arrhenius_fit", "rate_of_reaction", "integrated_rate_law", "half_life"]  # 公开导出列表
@@ -19,8 +20,18 @@ def arrhenius_rate(T, A, Ea):  # 计算 Arrhenius 速率常数
     return a * np.exp(-ea / (R * t))  # 返回速率常数数组或标量
 
 
-def arrhenius_fit(T, k):  # 由多点数据拟合 Arrhenius 参数
-    """由 (T, k) 数据拟合指前因子 A、活化能 Ea(J/mol) 与 R²。"""  # 函数文档字符串
+def arrhenius_fit(T, k, *, return_quantity: bool = False):  # 由多点数据拟合 Arrhenius 参数
+    """由 (T, k) 数据拟合指前因子 A、活化能 Ea 与 R²。
+
+    遵循 SI 约定：``Ea`` 为**纯数值 J/mol**（与 :func:`arrhenius_rate`
+    的 ``Ea`` 默认单位一致；热力学温度 ``T`` 单位为 K）。例如拟合得
+    ``Ea = 85227.5`` 表示 85.23 kJ/mol，并非 85227.5 kJ/mol。
+
+    ``return_quantity=True`` 时第二项返回 ``Quantity(Ea, "J/mol")``，
+    可用 ``.to("kJ/mol")`` 显式换算，避免量级误读。
+
+    >>> A, Ea, r2 = arrhenius_fit([298.15, 318.15], [0.01, 0.1])  # Ea 单位 J/mol
+    """  # 函数文档字符串（明确 SI 单位约定与可选量纲返回）
     t = as_array(T, "T", unit="K")  # 校验温度数组
     kv = as_array(k, "k")  # 校验速率数组
     if t.shape != kv.shape or t.size < 2:  # 检查形状与最少点数
@@ -34,7 +45,9 @@ def arrhenius_fit(T, k):  # 由多点数据拟合 Arrhenius 参数
     ss_res = float(np.sum((ln_k - pred) ** 2))  # 计算残差平方和
     ss_tot = float(np.sum((ln_k - np.mean(ln_k)) ** 2))  # 计算总平方和
     r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else 1.0  # 计算决定系数
-    return float(np.exp(intercept)), float(-slope * R), r2  # 返回 A、Ea 与 R²
+    ea = float(-slope * R)  # 活化能（SI 单位 J/mol）
+    ea_out = Quantity(ea, "J/mol") if return_quantity else ea  # 按需附加量纲
+    return float(np.exp(intercept)), ea_out, r2  # 返回 A、Ea 与 R²
 
 
 def rate_of_reaction(concentration, k, order: float = 1.0):  # 计算瞬时反应速率

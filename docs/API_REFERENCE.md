@@ -1,6 +1,6 @@
 # API 参考手册
 
-> 项目：`pylab-science` 0.6.4 ｜ 作者：jinhao mo ｜ 许可证：MIT
+> 项目：`pylab-science` 0.6.5 ｜ 作者：jinhao mo ｜ 许可证：MIT
 
 本文列出全部 14 个子包的公开 API 签名、参数语义、返回值与异常。除非特别说明：
 
@@ -176,7 +176,7 @@ import pylab_science as pl
 | API | 签名 | 返回 | 异常 |
 | --- | --- | --- | --- |
 | `distance` | `distance(a, b)` | 欧氏距离 | `ValidationError` |
-| `angle` | `angle(a, b, c)` | 键角，度 `[0, 180]` | 同上（重合点保护） |
+| `angle` / `vector_angle` | `angle(a, b, c)` | 以 b 为顶点的键角，度 `[0, 180]`（苯环三连续碳 120°，环心为顶点 60°）；`vector_angle` 为三参别名 | 同上（重合点保护） |
 | `dihedral` | `dihedral(a, b, c, d)` | 二面角，度 `(-180, 180]` | 同上（共线保护） |
 | `center_of_mass` | `center_of_mass(coords, masses=None)` | 质心 `ndarray(3,)` | 同上 |
 | `radius_of_gyration` | `radius_of_gyration(coords, masses=None)` | 回转半径 | 同上 |
@@ -245,7 +245,7 @@ import pylab_science as pl
 | API | 签名 | 返回 |
 | --- | --- | --- |
 | `arrhenius_rate` | `arrhenius_rate(T, A, Ea)` | `k = A·exp(-Ea/(RT))`，支持数组广播 |
-| `arrhenius_fit` | `arrhenius_fit(T, k)` | `(A, Ea [J/mol], r2)` |
+| `arrhenius_fit` | `arrhenius_fit(T, k, *, return_quantity=False)` | `(A, Ea [J/mol] 或 Quantity("J/mol"), r2)` |
 | `rate_of_reaction` | `rate_of_reaction(concentration, k, order=1.0)` | `r = k·c^n` |
 | `integrated_rate_law` | `integrated_rate_law(c0, k, t, order=1.0)` | `c(t)`，支持 0 级、1 级与一般级数 |
 | `half_life` | `half_life(c0, k, order=1.0)` | 半衰期 |

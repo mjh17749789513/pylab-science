@@ -2,6 +2,19 @@
 
 本项目遵循 [语义化版本 2.0.0](https://semver.org/lang/zh-CN/)。
 
+## [0.6.5] - 2027-01-01
+
+### 修复与加固
+
+- **`solve_reactor` 形状防御（社区报告 P0，实测未复现但已彻底加固）**：官方 0.6.4 wheel 在开发树与干净 PyPI 安装环境中 6 种调用组合均正常返回数值，未复现"0 维数组索引崩溃"；为杜绝此类风险仍统一加固：`y_init`、`rhs` 输入 `y`、结果矩阵 `sol.y` 与时间轴 `sol.t` 全部经 `np.atleast_1d` / `np.atleast_2d` 归一，0 维状态按物种数广播，行数不足时补零；新增 1 反应 / 2 反应可逆 / 3 反应刚性 / 单物种 / 0 维右端注入共 5 项形状回归。
+- **导入遮蔽防护（`pylab_science/__init__.py`）**：校验加载到的 `pylab` 实现包真实路径必须位于本发行版 `src` 目录内，否则清除模块缓存重导；仍不匹配时抛出带路径诊断的 `ImportError`，防止环境中残留的旧版同名 `pylab` 模块静默接管 API（这是外部环境中"函数行为与官方 wheel 不符"的可能诱因）。
+- **`arrhenius_fit` 单位语义透明化**：契约原本即为 SI 单位 J/mol（docstring、API 参考与 `arrhenius_rate` 的 `Ea` 默认单位一致），并非单位换算错误；为消除"85227.5 是 J 还是 kJ"的误读，重写 docstring 明确 SI 约定与示例，并新增 `return_quantity: bool = False`（为 True 时返回 `Quantity(Ea, "J/mol")`，可 `.to("kJ/mol")` 显式换算）。
+- **`structure.angle` 苯环用法澄清（#A 补强）**：`angle(a, b, c)` 以 b 为顶点，`angle(C6, C1, C2)` 对苯环给 120° 化学键角；若把环中心作为 b，`angle(C1, 环心, C2)` 构成等边三角形，返回 60° 中心角而非补角错误。docstring 增加苯环对照示例，新增 120°/60° 双断言回归；`vector_angle` 为 `angle` 的三参别名（非两参向量函数）。
+
+### 测试
+
+- 新增 `tests/test_shape_and_smoke_065.py`（10 项：形状回归、0 维防御、苯环键角对照、Arrhenius 量纲、平衡/滴定/H2O 研究冒烟、`examples/demo.py` 演示算例出数冒烟）；修复 `test_top_level_isolation` 中硬编码版本号断言，改为与 `pyproject.toml` 一致；测试总数 **187**，全部通过。
+
 ## [0.6.4] - 2027-01-01
 
 ### 修复（依据社区缺陷报告 0.6.4 四项 Issue，经实测核实后修复）

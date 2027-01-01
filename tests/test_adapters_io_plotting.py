@@ -1,6 +1,8 @@
 """适配器、绘图、IO、兼容层与命令行全功能测试。"""  # 模块文档字符串
 
+import re  # 导入正则模块用于读取 pyproject 版本
 import warnings  # 导入警告模块
+from pathlib import Path  # 导入路径类
 
 import matplotlib.pyplot as plt  # 导入 Matplotlib 用于图形断言
 import numpy as np  # 导入 NumPy 用于坐标数组
@@ -17,7 +19,9 @@ __all__ = []  # 测试模块无公开导出
 
 def test_top_level_isolation():  # 测试顶层命名空间隔离
     """验证顶层不批量导出 matplotlib.pylab 绘图函数。"""  # 函数文档字符串
-    assert pl.__version__ == "0.6.3"  # 版本号正确
+    pyproject = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text(encoding="utf-8")  # 读取打包元数据
+    expected_version = re.search(r'^version = "([^"]+)"', pyproject, re.M).group(1)  # 提取声明版本
+    assert pl.__version__ == expected_version  # 运行时版本与打包元数据一致
     assert not hasattr(pl, "plot")  # 不污染顶层 plot 命名
     assert hasattr(pl, "thermo") and hasattr(pl, "plotting")  # 领域命名空间存在
     with warnings.catch_warnings(record=True) as caught:  # 捕获警告
