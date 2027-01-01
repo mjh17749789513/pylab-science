@@ -1,6 +1,6 @@
 # pylab-science 文档导航
 
-> 作者：jinhao mo ｜ 版本：0.6.0 ｜ 许可证：MIT
+> 作者：jinhao mo ｜ 版本：0.6.1 ｜ 许可证：MIT
 
 本目录包含 `pylab-science` 的完整文档体系。建议按下列路径阅读。
 

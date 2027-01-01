@@ -21,8 +21,14 @@ def antoine_metadata(name: str) -> dict[str, object]:  # 查询 Antoine 系数�
 
 
 def antoine_vapor_pressure(name: str, T):  # 计算 Antoine 蒸气压
-    """按内置 Antoine 系数计算饱和蒸气压，返回 Quantity(Pa)。"""  # 函数文档字符串
+    """按内置 Antoine 系数计算饱和蒸气压，返回 Quantity(Pa)。
+
+    ``T`` 支持 Quantity（如 ``Quantity(80.1, "degC")``）、K 数值或带单位字符串
+    （如 ``"80.1 degC"``、``"353.25 K"``）。
+    """  # 函数文档字符串
     coeff = get_antoine(name)  # 查询系数表，缺失时抛出 DataNotFoundError
+    if isinstance(T, str):  # 兼容带单位字符串温度
+        T = Quantity.from_string(T)  # 解析为带单位量
     t_k = require_positive(T, "T", unit="K")  # 温度换算为开尔文
     t_c = np.asarray(t_k, dtype=np.float64) - 273.15  # 转换为摄氏度用于关联式
     t_min = float(coeff["Tmin_C"])  # 读取适用温度下限
@@ -61,6 +67,8 @@ def vapor_pressure(name: str, T, *, backend: str | None = None):  # 通用蒸气
     ``backend`` 取值：``None``（自动选择 thermo/内置）、``"thermo"``（强制外部后端，缺失则抛异常）、
     ``"builtin"``（强制使用内置 Antoine 关联式，便于离线复现与对照）。
     """  # 函数文档字符串
+    if isinstance(T, str):  # 兼容带单位字符串温度
+        T = Quantity.from_string(T)  # 解析为带单位量
     t_k = require_positive(T, "T", unit="K")  # 校验并换算温度
     if backend not in (None, "thermo", "builtin"):  # 仅支持自动/外部/内置三种选择
         raise BackendNotFoundError(f"蒸气压功能不支持后端: {backend!r}")  # 抛出后端异常

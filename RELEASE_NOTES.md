@@ -1,8 +1,17 @@
-# pylab-science 0.6.0 发布说明
+# pylab-science 发布说明
 
-发布日期：2027-01-01 ｜ 许可证：MIT ｜ Python ≥ 3.10 ｜ 核心依赖：NumPy / SciPy / Matplotlib
+发布日期：2027-01-01 ｜ 许可证：MIT（版权持有人：莫谨豪）｜ Python ≥ 3.10 ｜ 核心依赖：NumPy / SciPy / Matplotlib
 
-## 0.6.0 新增
+## 0.6.1 修复与增强（2027-01-01）
+
+- **对数域平衡常数**：`ReactionResult` 新增 `log10_K` 字段。强放热/强吸热反应（|ΔG| 超出 exp 线性域）不再抛出 `ConvergenceError`，`K` 记为 `inf` / `0.0`，`log10_K` 始终给出精确有限值，`delta_H` / `delta_S` / `delta_G` 完整返回。
+- **自定义物种注册接口**：`pylab.data.reference.register_species(name, dHf_kJ, S_molar)` 支持运行时注册自定义热化学物种（含重复注册保护与负熵校验）；内置表新增液态苯、甲苯、乙醇、甲醇、丙酮 5 个有机物（NIST / CRC 数据）。
+- **温度入参一致性**：`antoine_vapor_pressure` / `boiling_point_antoine` 等热力学接口的温度参数现支持带单位字符串（如 `"80.1 degC"`），与压力参数行为一致。
+- **README 首屏辨析**：明确本库与 `matplotlib.pylab` 无任何关系，补充命名隔离说明。
+- **许可**：LICENSE 版权持有人署名更新为「莫谨豪」。
+- 新增 8 项回归测试，测试总数 125 → **133**（全部通过，含 13 个可选后端真实调用总检）。
+
+## 0.6.0（2027-01-01）
 
 - **稀疏矩阵与迭代求解器（`pylab.linalg.sparse`）**：`sparse_matrix`（COO 三元组构造，支持 csr / csc / coo / lil / dia / bsr 六种存储格式）、`to_sparse` / `to_dense` / `nnz`、直接法 `spsolve`（相对残差校验 + 奇异矩阵检测）、Krylov 迭代法 `cg` / `gmres` / `bicgstab`（返回 `SparseSolveResult`：solution / iterations / residual / converged）与 `spmatmul`（稀疏×稀疏、稀疏×稠密）。
 - **新增适配器**：`ChempyAdapter`（chempy 化学方程式配平，能力标签 `equilibrium`）、`PymatgenAdapter`（pymatgen 晶胞体积 / CIF 晶体密度，能力标签 `crystals`）。

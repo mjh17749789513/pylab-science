@@ -2,17 +2,13 @@
 
 > 集成 NumPy、SciPy、Matplotlib 与物理化学库生态的第三方科学计算库
 
-[![PyPI version](https://img.shields.io/pypi/v/pylab-science?color=blue&label=PyPI)](https://pypi.org/project/pylab-science/)
-[![Python](https://img.shields.io/pypi/pyversions/pylab-science)](https://pypi.org/project/pylab-science/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-125%20passed-brightgreen)](docs/DEVELOPMENT.md)
-[![GitHub Release](https://img.shields.io/github/v/release/mjh17749789513/pylab-science)](https://github.com/mjh17749789513/pylab-science/releases)
+**辨析**：本库与 `matplotlib.pylab` **无任何关系**，也不提供 `from pylab import *` 式的全局命名空间注入；绘图请使用 `import matplotlib.pyplot as plt`，或本库的 `pylab.plotting` 封装。详见下方[命名隔离与迁移](#命名隔离与迁移)。
 
 | 项目 | 信息 |
 | --- | --- |
 | 分发名称 | `pylab-science` |
 | 规范导入名 | `pylab_science`（兼容别名 `pylib`，无历史冲突环境亦可直接 `import pylab`） |
-| 当前版本 | `0.6.0` |
+| 当前版本 | `0.6.1` |
 | 专项研究 | `pylab.research.h2o`（H₂O 相平衡 / 物性 / 热化学 / 解离 / 光谱）、`pylab.research.h2o_validation`（IAPWS / NIST / CRC 真实数据对比） |
 | 作者 / 维护者 | **jinhao mo** |
 | 许可证 | [MIT License](LICENSE) |
@@ -20,7 +16,7 @@
 | 必需依赖 | `numpy>=1.24`、`scipy>=1.10`、`matplotlib>=3.7` |
 | 命令行工具 | `pylab-check`、`pylib-check` |
 
-**许可证**：[MIT](LICENSE) ｜ **Python**：3.10+ ｜ **逐行注释覆盖率**：100% ｜ **测试**：125 passed
+**许可证**：[MIT](LICENSE) ｜ **Python**：3.10+ ｜ **逐行注释覆盖率**：100% ｜ **测试**：133 passed
 
 ---
 
@@ -60,27 +56,10 @@
 
 ## 安装
 
-### 从 PyPI 安装（推荐）
+### 从源码安装（当前发布方式）
 
 ```bash
-pip install pylab-science
-```
-
-安装后导入与冒烟验证：
-
-```python
-import pylab_science as pl           # 规范导入入口
-print(pl.__version__)                # 0.6.0
-```
-
-```bash
-pylab-check version                  # CLI 验证安装
-```
-
-### 从源码安装
-
-```bash
-git clone https://github.com/mjh17749789513/pylab-science.git
+git clone https://github.com/jinhao-mo/pylab-science.git
 cd pylab-science
 pip install .
 ```

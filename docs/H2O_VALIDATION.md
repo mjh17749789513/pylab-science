@@ -1,6 +1,6 @@
 # H₂O 模型与真实数据对比验证报告
 
-> 项目：`pylab-science` 0.6.0 ｜ 作者：jinhao mo ｜ 许可证：MIT
+> 项目：`pylab-science` 0.6.1 ｜ 作者：jinhao mo ｜ 许可证：MIT
 > 被测模块：`pylab.research.h2o` ｜ 验证模块：`pylab.research.h2o_validation`
 
 ## 1. 验证结论摘要
@@ -208,7 +208,7 @@ pKw 三次拟合在 0–100 °C 的最大绝对误差为 **0.0197**（15 °C，�
 cd pylab-science
 pip install -e .
 python examples/h2o_validation.py     # 生成对比图版、误差图、CSV 与 JSON
-pytest -q                             # 125 passed
+pytest -q                             # 133 passed
 ```
 
 ```python

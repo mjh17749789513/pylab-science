@@ -16,12 +16,13 @@ __all__ = [  # 声明公开导出列表
 
 @dataclass(frozen=True)  # 定义不可变反应结果类
 class ReactionResult:  # 反应热力学结果
-    """反应焓、熵、吉布斯自由能、平衡常数与自发性判据。"""  # 类文档字符串
+    """反应焓、熵、吉布斯自由能、平衡常数（线性域与对数域）与自发性判据。"""  # 类文档字符串
 
     delta_H: float  # 反应焓，单位 J/mol
     delta_S: float  # 反应熵，单位 J/(mol·K)
     delta_G: float  # 反应吉布斯自由能，单位 J/mol
-    K: float  # 标准平衡常数，无量纲
+    K: float  # 标准平衡常数，无量纲；超出线性域时为 inf 或 0.0
+    log10_K: float  # 平衡常数的常用对数，任何量级下均精确
     spontaneous: bool  # 标准状态下是否自发
 
 
@@ -74,7 +75,11 @@ def equilibrium_constant_from_gibbs(delta_G, T):  # 由吉布斯自由能求平�
 
 
 def reaction_thermochemistry(stoich, T=298.15, *, Hf=None, S=None):  # 计算反应热力学量
-    """由化学计量字典与热化学表求 ΔH、ΔS、ΔG、K 与自发性。"""  # 函数文档字符串
+    """由化学计量字典与热化学表求 ΔH、ΔS、ΔG、K、log10K 与自发性。
+
+    平衡常数在对数域计算：|ΔG| 超出线性浮点域（燃烧类反应可达 log10K≈10²~10³）时，
+    ``K`` 记为 ``inf`` 或 ``0.0``，``log10_K`` 始终给出精确值，ΔH/ΔS/ΔG 不受影响。
+    """  # 函数文档字符串
     if not isinstance(stoich, dict) or not stoich:  # 检查计量字典非空
         raise ValidationError("stoich 必须为非空字典")  # 抛出参数异常
     t = require_positive(T, "T", unit="K")  # 校验反应温度
@@ -89,8 +94,15 @@ def reaction_thermochemistry(stoich, T=298.15, *, Hf=None, S=None):  # 计算反
         dh += nu * float(hf_table[species]) * 1000.0  # 累加生成焓贡献(kJ/mol 转 J/mol)
         ds += nu * float(s_table[species])  # 累加标准熵贡献
     dg = dh - t * ds  # 计算反应吉布斯自由能
-    k_eq = equilibrium_constant_from_gibbs(dg, t)  # 计算平衡常数
-    return ReactionResult(dh, ds, dg, k_eq, dg < 0)  # 返回结果对象
+    exponent = -dg / (R * t)  # 对数域指数 lnK，任何量级下均有限
+    log10_k = float(exponent / np.log(10.0))  # 常用对数 log10K 始终精确
+    if exponent > 700.0:  # 超出 exp 线性域上限
+        k_eq = float("inf")  # 平衡常数记为无穷大
+    elif exponent < -745.0:  # 低于下溢阈值
+        k_eq = 0.0  # 平衡常数记为零
+    else:  # 线性域内直接计算
+        k_eq = float(np.exp(exponent))  # 返回常规平衡常数
+    return ReactionResult(dh, ds, dg, k_eq, log10_k, dg < 0)  # 返回结果对象
 
 
 def clausius_clapeyron(P1, P2, T1, T2):  # 由两点蒸气压求相变焓

@@ -1,8 +1,9 @@
 """内置参考数据集：元素周期表、Antoine 系数、标准热化学数据与红外基团频率。"""  # 模块文档字符串
 
-from ..core.exceptions import DataNotFoundError  # 导入数据缺失异常
+from ..core.exceptions import DataNotFoundError, ValidationError  # 导入数据缺失与参数校验异常
+from ..core.validate import as_float  # 导入有限数值校验函数
 
-__all__ = ["ELEMENTS", "ANTOINE_COEFFICIENTS", "STANDARD_THERMO", "IR_GROUPS", "get_element", "get_antoine", "get_thermo"]  # 公开导出列表
+__all__ = ["ELEMENTS", "ANTOINE_COEFFICIENTS", "STANDARD_THERMO", "IR_GROUPS", "get_element", "get_antoine", "get_thermo", "register_species"]  # 公开导出列表
 
 # 元素数据：符号 -> (原子序数, 相对原子质量 u, 电负性 Pauling, 共价半径 Å)
 ELEMENTS: dict[str, tuple[int, float, float | None, float | None]] = {  # 元素字典开始
@@ -76,6 +77,11 @@ STANDARD_THERMO: dict[str, tuple[float, float]] = {  # 热化学字典开始
     "C2H6(g)": (-84.68, 229.60),  # 乙烷
     "NH3(g)": (-45.94, 192.77),  # 氨气
     "HCl(g)": (-92.31, 186.90),  # 氯化氢
+    "benzene(l)": (-49.03, 173.26),  # 液态苯（NIST/CRC，298.15 K）
+    "toluene(l)": (12.01, 220.96),  # 液态甲苯（NIST/CRC，298.15 K）
+    "ethanol(l)": (-277.69, 160.74),  # 液态乙醇（NIST/CRC，298.15 K）
+    "methanol(l)": (-238.66, 126.80),  # 液态甲醇（NIST/CRC，298.15 K）
+    "acetone(l)": (-248.37, 199.80),  # 液态丙酮（NIST/CRC，298.15 K）
 }  # 热化学字典结束
 
 # 红外特征基团频率参考表(cm^-1)
@@ -112,3 +118,23 @@ def get_thermo(species: str) -> tuple[float, float]:  # 查询标准热化学数
     if species not in STANDARD_THERMO:  # 若物种不在内置表中
         raise DataNotFoundError(f"内置标准热化学表中不存在: {species!r}")  # 抛出数据缺失异常
     return STANDARD_THERMO[species]  # 返回热化学数据元组
+
+
+def register_species(name: str, dHf_kJ: float, S_molar: float, *, overwrite: bool = False) -> None:  # 运行时注册热化学数据
+    """向内置热化学表注册自定义物种 (298.15 K 标准生成焓与标准摩尔熵)。
+
+    ``name`` 为物种标识（如 ``"my_organic(l)"``）；``dHf_kJ`` 单位 kJ/mol；
+    ``S_molar`` 单位 J/(mol·K)。已存在的物种需显式传 ``overwrite=True`` 才允许覆盖，
+    以免无意篡改内置数据。注册后 ``get_thermo`` 与 ``reaction_thermochemistry``
+    均可按该名称取用。
+    """  # 函数文档字符串
+    if not isinstance(name, str) or not name.strip():  # 检查名称非空字符串
+        raise ValidationError("物种名称必须为非空字符串")  # 抛出参数异常
+    d_hf = as_float(dHf_kJ, "dHf_kJ")  # 校验生成焓为有限数值
+    s_m = as_float(S_molar, "S_molar")  # 校验熵为有限数值
+    if s_m < 0:  # 标准摩尔熵必须非负
+        raise ValidationError("标准摩尔熵 S 不能为负")  # 抛出参数异常
+    key = name.strip()  # 规范化名称
+    if key in STANDARD_THERMO and not overwrite:  # 检查是否覆盖已有条目
+        raise ValidationError(f"物种 {key!r} 已存在，覆盖需显式传 overwrite=True")  # 抛出冲突异常
+    STANDARD_THERMO[key] = (float(d_hf), float(s_m))  # 写入内置表供后续查询
