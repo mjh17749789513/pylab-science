@@ -1,0 +1,88 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pylab-science"
+version = "0.6.0"
+description = "集成 NumPy、SciPy、Matplotlib 与物理化学库生态的第三方科学计算库"
+readme = { file = "README.md", content-type = "text/markdown" }
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "jinhao mo" }]
+maintainers = [{ name = "jinhao mo" }]
+keywords = [
+    "pylab", "pylib", "physics", "chemistry", "physical-chemistry", "thermodynamics",
+    "spectroscopy", "kinetics", "molecular-structure", "scientific-computing",
+    "numpy", "scipy", "matplotlib",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
+    "Intended Audience :: Developers",
+    "Natural Language :: Chinese (Simplified)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+units = ["pint>=0.22"]
+data = ["pandas>=2.0", "xarray>=2023.1"]
+chem = ["periodictable>=1.6", "thermo>=0.5", "chempy>=0.9"]
+quantum = ["ase>=3.22", "rdkit>=2023.3", "pymatgen>=2023.8"]
+process = ["cantera>=3.0"]
+interactive = ["ipywidgets>=8.0", "jupyterlab>=4.0"]
+dev = ["pytest>=7.4", "ruff>=0.5", "mypy>=1.8", "build>=1.2"]
+all = [
+    "pint>=0.22", "pandas>=2.0", "xarray>=2023.1",
+    "periodictable>=1.6", "thermo>=0.5", "chempy>=0.9",
+    "ase>=3.22", "rdkit>=2023.3", "pymatgen>=2023.8",
+    "cantera>=3.0", "ipywidgets>=8.0", "jupyterlab>=4.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/jinhao-mo/pylab-science"
+Documentation = "https://github.com/jinhao-mo/pylab-science/tree/main/docs"
+Repository = "https://github.com/jinhao-mo/pylab-science"
+Issues = "https://github.com/jinhao-mo/pylab-science/issues"
+Changelog = "https://github.com/jinhao-mo/pylab-science/blob/main/docs/CHANGELOG.md"
+
+[project.scripts]
+pylab-check = "pylab_science:cli_main"
+pylib-check = "pylib:cli_main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pylab = ["py.typed"]
+pylab_science = ["py.typed"]
+pylib = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

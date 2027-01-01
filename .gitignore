@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# 库生成产物（可由 examples 重新生成）
+outputs/
+artifacts/
+
+# IDE / 系统
+.idea/
+.vscode/
+.DS_Store

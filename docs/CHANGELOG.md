@@ -1,0 +1,139 @@
+# 变更记录
+
+本项目遵循 [语义化版本 2.0.0](https://semver.org/lang/zh-CN/)。
+
+## [0.6.0] - 2027-01-01
+
+### 新增
+
+- **稀疏矩阵与迭代求解器（`pylab.linalg.sparse`）**：`sparse_matrix`（COO 三元组构造，支持 csr / csc / coo / lil / dia / bsr 六种存储格式）、`to_sparse` / `to_dense` / `nnz`、直接法 `spsolve`（含相对残差校验与奇异矩阵检测）、Krylov 迭代法 `cg` / `gmres` / `bicgstab`（返回 `SparseSolveResult`：solution / iterations / residual / converged）与 `spmatmul`（稀疏×稀疏与稀疏×稠密）。
+- **新增适配器**：`ChempyAdapter`（chempy 化学方程式配平，能力标签 `equilibrium`）与 `PymatgenAdapter`（pymatgen 晶胞体积 / CIF 晶体密度，能力标签 `crystals`）。
+- **可选后端全量验证**：periodictable 2.1.0、chempy 0.10.2、pymatgen 2026.10.24、pandas 3.0.2、xarray 2026.12.0 与此前 pint / thermo / RDKit / ASE / Cantera 共 **13 个注册后端**全部实测通过；`tests/test_backends_real.py` 增至 11 项，新增 13 后端可用性总检。
+
+### 修复
+
+- **`PeriodicTableAdapter` 真实路径失效**：`pt.elements["Fe"]` 按原子序数索引会抛 `KeyError` 并静默回退内置表；改为 `pt.elements.symbol("Fe")` 按符号查询，真实 periodictable 路径生效。
+
+### 测试
+
+- 新增 `tests/test_linalg_sparse.py`（4 项：构造与格式转换、直接法、三种迭代法、乘法与转换）；测试总数增至 **125**，全部通过。
+
+## [0.5.0] - 2027-01-01
+
+### 新增
+
+- `io.artifacts` CSV / JSON / Matplotlib 产物统一集成模块：提供 `write_csv`、`read_csv`、`write_json`、`read_json`、`sha256_file`、`describe_file`、`Artifact`、`ArtifactManifest`、`ArtifactBundle`、`collect_artifacts`、`organize_outputs`、`export_bundle`、`validate_bundle`、`plot_csv_series`、`plot_grade_overview`、`plot_artifact_summary`，覆盖产物读写、按主题整理、SHA-256 完整性校验、清单 JSON/CSV 双格式导出与汇总图版生成。
+- `pylib` 兼容导入入口（`import pylib as pl`、`pylib.artifacts`）与 `pylib-check` 命令行入口，与 `pylab_science` 完全等价。
+- 统一产物目录 `artifacts/`：将 `outputs/` 中 14 件 CSV/JSON/PNG 产物按 `h2o`、`h2o_validation`、`substance_validation` 分组整理，并新增 `manifest.json`、`manifest.csv` 与 `artifacts_overview.png`（共 15 件，CSV 6、JSON 3、图版 6）；原始 `outputs/` 保留不变。
+- 配套示例 `examples/artifacts_integration.py`、文档 `docs/ARTIFACTS.md` 与 `tests/test_artifacts.py`。
+
+### 增补：可选后端真实调用与数值接口
+
+- **安装并验证可选后端**：pint 0.26.2、thermo 0.6.1、rdkit 2026.9.3、ase 3.30.0、cantera 3.2.0 安装后逐一验证真实调用路径，修复三处真实后端缺陷：
+  - `thermo` 的 `Psat` 本身为 Pa，旧实现多除 1000 且忽略传入温度 `T`；现按 `Chemical(name, T=t_k)` 求值并直接以 Pa 返回（`thermo.vapor_pressure` 与 `ThermoPropertyAdapter` 同步修复），`vapor_pressure` 新增 `backend="builtin"` 强制内置 Antoine。
+  - `RDKit` 顶层包不暴露 `Chem`，改为显式 `from rdkit import Chem`；`SmilesAdapter` 增补 `molar_mass` 字段并拒绝空字符串/空分子。
+  - `ASE` 顶层包不暴露 `io`，改为显式 `from ase import io`；`CanteraAdapter` 新增 `composition` 摩尔分数字典参数与 `Quantity` 温压输入。
+- **通用矩阵求解子包 `pylab.linalg`**：`solve`、`inv`、`det`、`norm`、`rank`、`cond`、`eig`、`eigh`、`svd`、`qr`、`cholesky`、`lstsq`、`matmul` 与 `EigenResult`/`SVDResult`/`QRResult`/`LeastSquaresResult`，统一 `ValidationError`/`ConvergenceError` 语义并对线性方程组做残差校验。
+- **FFT 频域子包 `pylab.signal`**：`fft`/`ifft`、`rfft`/`irfft`、`fft2`/`ifft2`、`fftfreq`/`rfftfreq`、`fftshift`/`ifftshift`、`next_fast_len`、`power_spectrum` 与 `PowerSpectrum` 数据类（Hann/Hamming/Blackman/矩形窗、去均值、density/spectrum 标度、单边谱振幅与频率轴）。
+- **单位表补全**：新增时间 `ms/us/ns` 与频率 `kHz/MHz/GHz`。
+- **测试**：新增 `tests/test_linalg_signal.py`（8 个用例）与 `tests/test_backends_real.py`（5 个用例，按后端可用性跳过）；测试总数增至 115。
+
+### 修复
+
+- **示例脚本跨平台可移植**：`examples/` 全部 5 个脚本移除硬编码的 `/workspace/pylab/outputs` 与 `/tmp/...`，改为基于 `Path(__file__).resolve().parents[1]` 的仓库相对 `outputs/` 目录，并在写出前 `mkdir(parents=True, exist_ok=True)`；三份研究示例的中文字体改为按本机已安装字体动态选择（Windows 使用 Microsoft YaHei / SimHei，Linux 使用 Noto Sans CJK，缺失时回退 DejaVu Sans）。
+- **写出接口自动建目录**：`plotting.save_figure` 与 `Spectrum.save_csv` 在保存前自动创建缺失的父目录，与 `io.artifacts.write_csv` / `write_json` 行为一致。
+- **补齐单位表**：`core.units` 新增长度单位 `pm`（皮米）与无量纲浓度单位 `ppm`，修复 `Quantity(786.5, "pm")`、`Quantity(1, "ppm")` 被判定为未知单位的问题；`to_si_value` 同步从 `pylab.core` 顶层导出。
+- **`materials.crystal_density` 支持任意晶系**：新增关键字参数 `b`、`alpha`、`beta`、`gamma`（度）与 `cell_volume`，可直接处理正交（BaCl₂）、单斜（NaHCO₃）与三斜晶胞，原有立方/四方调用保持兼容。
+- **`materials.oxidation_number` 支持多元素价态映射**：新增关键字参数 `known_ox={元素: 氧化数}`，可求 HCO₃⁻ 中 C(+4)、KMnO₄ 中 Mn(+7) 等中心元素氧化数；同时补充计数与参数校验。
+- **文档与实现对齐**：修正 `clausius_clapeyron` 签名描述（去掉不存在的 `n_points`）、`Formula.atoms()` 的方法标注；`API_REFERENCE.md` 等全部文档与 `CITATION.cff` 的版本号统一为 0.5.0；`Dulong-Petit` 适用边界写入函数文档与 API 参考。
+- **新增回归测试**：`tests/test_core.py`（pm/ppm 与 `core.to_si_value`）、`tests/test_materials.py`（一般晶系、`known_ox`、模型边界文档）、`tests/test_examples.py`（禁止示例硬编码绝对路径并校验可编译）、`tests/test_adapters_io_plotting.py`（嵌套目录自动创建）。
+
+### 验证结论
+
+- 全部产物通过 `validate_bundle` 存在性与 SHA-256 校验；测试总数增至 115，全部通过；5 个示例脚本在 Windows 下无需改路径即可直接运行；pint/thermo/RDKit/ASE/Cantera 五个可选后端的真实调用路径全部验证通过。
+
+[0.5.0]: https://github.com/jinhao-mo/pylab-science/releases/tag/v0.5.0
+
+## [0.4.0] - 2027-01-01
+
+### 新增
+
+- `research.materials` 通用物理化学估算模型：晶胞 X 射线密度（`crystal_density`）、Born-Landé 与 Kapustinskii 晶格能、Rackett 饱和液体密度、van't Hoff 溶解度标定与外推、Arrhenius 黏度标定与计算、Dulong-Petit 热容、不计算平衡常数的反应焓熵（`reaction_enthalpy_entropy`）、一阶热分解平衡温度、体积加和溶液密度与电中性氧化数。
+- `research.substance_validation` 多物质真实数据对比模块：内嵌 17 组 NIST / CRC / Lange's / Perry / JANAF / ChemLin 权威参考数据集，对乙醇（CH₃CH₂OH）、氯化钾（KCl）、二氧化锰（β-MnO₂）共 17 组指标、50 个参考点执行逐点误差统计与 A/B/C/D 分级，输出 9 条自动定量结论。
+- 配套示例 `examples/substance_validation.py`（2×4 模型-实测对比图版、17 组误差汇总图、50 点 CSV 明细、摘要 CSV 与结构化 JSON）与文档 `docs/SUBSTANCE_VALIDATION.md`。
+- `tests/test_materials.py`（9 个用例）与 `tests/test_substance_validation.py`（7 个用例），测试总数增至 80。
+
+### 修复
+
+- `research.materials.thermal_decomposition_temperature` 增加 `ΔrH > 0` 校验，避免放热反应返回负平衡温度。
+- `substance_validation._molar_mass_kg` 显式将 `Formula.molar_mass`（g/mol）换算为 kg/mol，规避 `core.units.to_si_value` 单位表未覆盖摩尔质量换算导致的 1000 倍误差。
+
+### 验证结论
+
+- 等级分布 A=7、B=0、C=3、D=7；KCl 晶胞密度偏差 0.396%（A 级）、乙醇汽化焓 0.060%（A 级）、乙醇燃烧焓 0.031%（A 级）、KCl 溶解度 MAPE 0.997%（C 级）；MnO₂ 热容 Dulong-Petit 高估 38.32%（D 级），已如实记录模型局限与改进建议。
+
+[0.4.0]: https://github.com/jinhao-mo/pylab-science/releases/tag/v0.4.0
+
+## [0.3.0] - 2027-01-01
+
+### 新增
+
+- `research.h2o_validation` 真实数据对比验证模块：内嵌 11 组 IAPWS-IF97 / IAPWS-95 / IAPWS-2024 / IAPWS R1-76 / NIST-JANAF / NIST JRES / CRC 权威参考数据集，提供 18 组指标、94 个参考点的逐点误差统计（MAE/RMSE/MAPE/最大相对误差）、A/B/C/D 精度分级、自动定量结论与 JSON/CSV 导出。
+- 配套示例 `examples/h2o_validation.py`（2×4 模型-实测对比图版、误差汇总条形图、逐点明细 CSV、摘要 CSV、结构化 JSON）与文档 `docs/H2O_VALIDATION.md`。
+- `tests/test_h2o_validation.py`：11 个用例覆盖全部公开 API、误差统计与异常抛出，测试总数增至 65。
+
+### 修复
+
+- `research.h2o.saturation_pressure` 与 `enthalpy_of_vaporization` 温度下限从三相点 273.16 K 放宽至 273.15 K，与 IAPWS-IF97 允许外推至 0 °C 的规范一致；修复真实数据对比中 0 °C 参考点被拒绝的问题。
+
+### 验证结论
+
+- A 级 13 项、B 级 2 项、C 级 3 项、D 级 0 项；饱和蒸气压 MAPE 0.0042%、密度 0.0056%、表面张力 0.0360%、pKw 0.0630%、标准生成焓 0.0000%。
+- 已如实记录 Vogel 黏度在 80 °C 偏差 −3.44%、Watson 汽化焓在 0 °C 偏差 +1.57%、pKw 误差对 Kw 的指数放大（约 4.6%）及改进建议。
+
+[0.3.0]: https://github.com/jinhao-mo/pylab-science/releases/tag/v0.3.0
+
+## [0.2.0] - 2027-01-01
+
+### 新增
+
+- `research.h2o` H₂O 专项研究模块：IAPWS-IF97 Wagner 饱和蒸气压、Watson 汽化焓、Kell 密度与 Vogel 黏度等液态常压物性、pKw 三次拟合与中性 pH、H₂/O₂ 生成反应热化学、三种状态方程对比、液态水红外模拟谱、一站式 `study()` 与结论摘要。
+- 配套示例 `examples/h2o_study.py`（2×3 研究图版、饱和曲线 CSV、红外谱 CSV、结构化 JSON）与文档 `docs/H2O_STUDY.md`。
+- `tests/test_h2o.py`：11 个用例覆盖全部新 API 正常路径与异常抛出，测试总数增至 54。
+
+### 修复
+
+- `validate_temperature` 增加带单位字符串解析；`ir_spectrum` 与 `saturation_curve` 修正 `Quantity` 输入先换算后数组化的顺序。
+
+[0.2.0]: https://github.com/jinhao-mo/pylab-science/releases/tag/v0.2.0
+
+## [0.1.0] - 2027-01-01
+
+### 新增
+
+- 工程与分发：PEP 621 / PEP 639 元数据、MIT 许可证（作者 `jinhao mo`）、`MANIFEST.in`、`CITATION.cff`、规范化 `README.md` 与完整文档体系。
+- `core` 层：CODATA 常数、`Quantity` 与 SI 量纲校验、复合单位解析、`degC/degF` 仿射换算、可选 pint 桥接、全局配置与上下文、13 个可选后端注册表、分级异常。
+- `thermo`：理想气体、van der Waals、Peng-Robinson 状态方程；Gibbs/焓/熵、反应热力学；Antoine 蒸气压与沸点反解、Clausius-Clapeyron；vdW 参数、对比参数、理想气体密度。
+- `structure`：支持嵌套括号的分子式解析、元素数据、摩尔质量与质量分数；距离、键角、二面角、质心、回转半径、Kabsch 对齐、RMSD。
+- `spectroscopy`：`Spectrum`/`Peak` 模型与预处理、峰检测、高斯/洛伦兹/Voigt 线型与仪器展宽卷积、IR 与 NMR 多重峰模拟、Beer-Lambert 与单位换算、多峰拟合。
+- `kinetics`：Arrhenius 速率与拟合、积分速率律与半衰期、多反应 ODE 反应器、反应商、化学平衡与酸碱滴定曲线。
+- `adapters`：`PeriodicTableAdapter`、`ThermoPropertyAdapter`、`SmilesAdapter`、`ASEAdapter`、`CanteraAdapter` 与能力发现。
+- `plotting`、`io`、`compat`、`cli`：出版级绘图与导出、CSV/XYZ/JSON 读写、`matplotlib.pylab` 迁移入口、`pylab-check` 自检命令。
+- 规范导入入口 `pylab_science`，规避历史 `pylab.py` 遮蔽问题。
+- 全量测试：6 个测试文件、43 个用例，覆盖正常路径与错误抛出；全部源码逐行注释。
+
+### 修复（开发期）
+
+- 压力单位量纲向量符号与复合单位解析。
+- Voigt 线型 FWHM 精确标定。
+- 括号分子式解析位置推进。
+- Antoine 沸点反解默认压强单位（Pa）。
+- Arrhenius 数组广播与零级反应物耗尽检测。
+- `degF` 仿射换算与 `Quantity.__format__` 标量格式化。
+
+### 已知说明
+
+- 分发名 `pylab-science`，规范导入名 `pylab_science`；干净环境可直接 `import pylab`。
+- `project.urls` 中的 GitHub 地址为建议仓库路径，正式发布前可按实际托管地址调整。
+
+[0.1.0]: https://github.com/jinhao-mo/pylab-science/releases/tag/v0.1.0
