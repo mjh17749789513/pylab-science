@@ -1,6 +1,6 @@
 # 用户指南
 
-> 作者：jinhao mo ｜ 版本：0.6.6 ｜ 配套示例：`examples/demo.py`
+> 作者：jinhao mo ｜ 版本：0.6.7 ｜ 配套示例：`examples/demo.py`
 
 本指南按「单位 → 热力学 → 结构 → 光谱 → 动力学 → 绘图 → 数据 IO → 异常处理」的顺序介绍 `pylab-science` 的日常用法。所有示例均基于 `import pylab_science as pl`。
 
@@ -245,6 +245,8 @@ print(sol.t, sol.concentrations["A"], sol.success, sol.message)
 ```
 
 `Reaction` 的 `order` 为 `None` 时按反应物计量数绝对值确定反应级数；**第 4 个位置参数是 `order`（级数）而非产物计量**，产物必须写在 `stoichiometry` 中或用 `products={"B": 1.0}` 传入（误传会在构造期抛 `ValidationError`）。`solve_reactor` 基于 `scipy.integrate.solve_ivp`，失败时抛出 `ConvergenceError`。
+
+**守恒量判读**：`ReactorResult.conserved_quantities` 给出由化学计量矩阵推导的全部线性守恒量，`invariant_drift` 给出沿轨迹的最大相对漂移（超 `1e-5` 在 `message` 告警）。例如 `2B→C`（`{"B": -2, "C": 1}`）的守恒量是 `B + 2C`（原子数），摩尔总浓度 `B + C` 因两分子合成一分子而减半，属正常化学计量而非积分错误；若需摩尔总浓度恒定，可改用 `{"B": -1, "C": 1}` 配 `order={"B": 2}` 的有效速率律。
 
 ### 5.3 化学平衡与滴定
 

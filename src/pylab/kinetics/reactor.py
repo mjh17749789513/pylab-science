@@ -1,7 +1,10 @@
 """反应器 ODE 求解：多物种多反应质量作用动力学积分。"""  # 模块文档字符串
 
+import math  # 导入数学模块用于最大公约数计算
 import time  # 导入时间模块用于耗时统计
-from dataclasses import dataclass  # 导入数据类装饰器
+from dataclasses import dataclass, field  # 导入数据类装饰器与默认工厂
+from functools import reduce  # 导入归约函数
+from itertools import product  # 导入笛卡尔积用于守恒量整数组合搜索
 
 import numpy as np  # 导入 NumPy 用于数组计算
 from scipy.integrate import solve_ivp  # 导入刚性/非刚性 ODE 求解器
@@ -12,6 +15,78 @@ from ..core.validate import as_array, require_nonnegative, require_positive  # �
 __all__ = ["Reaction", "ReactorResult", "solve_reactor"]  # 公开导出列表
 
 _CLIP_WARN_RATIO = 0.05  # 右端截断频率告警阈值（截断调用占比超过 5% 时警告）
+_INVARIANT_DRIFT_WARN = 1e-5  # 守恒量相对漂移告警阈值（超过即提示数值或口径问题）
+
+
+def _integer_law(vec: np.ndarray, species_list: list[str]) -> dict[str, float] | None:
+    """把守恒量方向向量归一为最简整数系数（若无法小整数近似则返回 None）。"""
+    v = np.asarray(vec, dtype=np.float64)  # 转换数组
+    mx = float(np.max(np.abs(v)))  # 最大分量模
+    if mx <= 1e-12:  # 零向量
+        return None  # 无守恒量
+    v = v / mx  # 按最大分量归一
+    significant = np.flatnonzero(np.abs(v) > 1e-8)  # 显著分量索引
+    if significant.size == 0 or v[significant[0]] < 0:  # 首个显著分量取正（符号规范化）
+        if significant.size == 0:  # 无显著分量
+            return None  # 无守恒量
+        v = -v  # 统一符号
+    for mult in range(1, 13):  # 搜索最小整数倍（1..12）
+        scaled = v * mult  # 放大
+        rounded = np.rint(scaled)  # 四舍五入
+        if np.max(np.abs(scaled - rounded)) < 1e-6 and np.any(rounded != 0):  # 小整数近似成立
+            ints = rounded.astype(np.int64)  # 转整数
+            g = reduce(math.gcd, [abs(int(x)) for x in ints if x != 0])  # 最大公约数
+            ints = ints // g  # 约分至最简
+            return {sp: float(c) for sp, c in zip(species_list, ints) if c != 0}  # 返回守恒量字典
+    return None  # 无法以小整数表达（保留浮点方向由调用方处理）
+
+
+def _conservation_laws(species_list: list[str], stoich_matrix: np.ndarray) -> list[dict[str, float]]:
+    """由化学计量矩阵左零空间推导线性守恒量 s（满足 s^T·N = 0，故 s·c 恒定）。
+
+    例如 2B→C 的计量矩阵（ν_B=-2, ν_C=+1）导出 B + 2C = const（原子守恒），
+    而 B + C 并非守恒量——摩尔总浓度会因 2 分子合成 1 分子而减半。
+    """
+    n_sp, n_rx = stoich_matrix.shape  # 物种数 × 反应数
+    if n_sp == 0:  # 空物种
+        return []  # 无守恒量
+    if n_rx == 0:  # 无反应：每个物种自身守恒
+        return [{sp: 1.0} for sp in species_list]  # 逐物种守恒
+    mat = stoich_matrix.T  # (n_rx, n_sp)，求其零空间即 N 的左零空间
+    _, s_vals, vt = np.linalg.svd(mat, full_matrices=True)  # 全 SVD（返回 U, 奇异值向量, Vt）
+    tol = max(n_rx, n_sp) * np.finfo(np.float64).eps * (s_vals[0] if s_vals.size else 1.0) * 16  # 奇异值阈值
+    rank = int(np.count_nonzero(s_vals > tol))  # 数值秩
+    null_basis = vt[rank:]  # 零空间正交基（形状 n_sp - rank, n_sp）
+    if null_basis.shape[0] == 0:  # 满秩，无守恒量（如纯生成反应）
+        return []  # 无守恒量
+    k = null_basis.shape[0]  # 独立守恒量个数
+    candidates: list[dict[str, float]] = []  # 候选整数守恒量
+    coeff_range = range(-2, 3) if k <= 6 else range(-1, 2)  # 小整数组合搜索范围
+    for combo in product(coeff_range, repeat=k):  # 遍历基向量的小整数组合
+        if all(c == 0 for c in combo):  # 跳过零组合
+            continue  # 下一组合
+        vec = np.tensordot(np.asarray(combo, dtype=np.float64), null_basis, axes=(0, 0))  # 线性组合
+        law = _integer_law(vec, species_list)  # 尝试归一为最简整数
+        if law is not None and law not in candidates:  # 新守恒量
+            candidates.append(law)  # 收录候选
+    if not candidates:  # 整数组合搜索失败时退回浮点正交基
+        for vec in null_basis:  # 逐基向量
+            v = vec / np.max(np.abs(vec))  # 归一
+            if v[int(np.argmax(np.abs(v)))] < 0:  # 符号规范化
+                v = -v  # 统一符号
+            candidates.append({sp: float(c) for sp, c in zip(species_list, v) if abs(c) > 1e-8})  # 浮点守恒量
+    candidates.sort(key=lambda d: (sum(abs(c) for c in d.values()), len(d)))  # 优先系数小、项少的守恒量
+    laws: list[dict[str, float]] = []  # 最终线性无关守恒量
+    basis_rows: list[np.ndarray] = []  # 已选守恒量向量（用于独立性判定）
+    for law in candidates:  # 依次选取独立守恒量
+        vec = np.array([law.get(sp, 0.0) for sp in species_list], dtype=np.float64)  # 展开为向量
+        trial = basis_rows + [vec]  # 试加入
+        if np.linalg.matrix_rank(np.asarray(trial, dtype=np.float64), tol=1e-8) == len(trial):  # 线性无关
+            laws.append(law)  # 收录
+            basis_rows.append(vec)  # 更新基
+            if len(laws) == k:  # 已达到零空间维数
+                break  # 提前结束
+    return laws  # 返回守恒量列表
 
 
 @dataclass(frozen=True)  # 定义不可变反应类
@@ -86,12 +161,14 @@ class Reaction:  # 基元反应定义
 
 @dataclass(frozen=True)  # 定义不可变反应结果类
 class ReactorResult:  # 反应器积分结果
-    """时间网格与各物种浓度时间序列。"""  # 类文档字符串
+    """时间网格、各物种浓度时间序列与化学计量守恒量诊断。"""  # 类文档字符串
 
     t: np.ndarray  # 时间数组
     concentrations: dict[str, np.ndarray]  # 物种名到浓度数组的映射
     success: bool  # 求解是否成功
     message: str  # 求解器消息（含截断/耗时/守恒等附注信息）
+    conserved_quantities: list[dict[str, float]] = field(default_factory=list)  # 由计量矩阵导出的线性守恒量（如 {'B':1,'C':2} 表示 B+2C）
+    invariant_drift: float = 0.0  # 全部守恒量沿轨迹的最大相对漂移
 
 
 def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol: float = 1e-6, atol: float | dict[str, float] = 1e-9, n_points: int = 100, max_step: float | None = None, max_steps: int | None = 1_000_000, clip_negative: bool = True) -> ReactorResult:  # 积分反应器 ODE
@@ -101,6 +178,15 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
     r = k·∏ c_i^{n_i}，物种变化率 = ν_i·r。对 2A→C 型反应，若文献给出
     d[A]/dt = -k'·[A]²，应传 ``k = k'/2``；速率级数与计量不一致时可用
     ``order`` 显式声明（详见 :class:`Reaction` 文档）。
+
+    守恒量语义（0.6.7 起自动推导）：求解器由化学计量矩阵左零空间导出全部独立
+    线性守恒量 ``s·c = const``（如 ``2B→C`` 的 ``ν_B=-2, ν_C=+1`` 导出
+    ``B + 2C = const``，而摩尔总浓度 ``B + C`` 会因两分子合成一分子而减半，
+    **不是**守恒量；若希望摩尔总浓度恒定，应采用 ``ν_B=-1, ν_C=+1`` 配
+    ``order={'B': 2}`` 的有效速率律）。结果对象的 ``conserved_quantities`` 与
+    ``invariant_drift`` 给出守恒量及其沿轨迹的最大相对漂移；漂移超
+    ``1e-5`` 时在 ``message`` 中告警。ODE 积分器不应按单步反应进度截断
+    ``r·dt``（会改变原方程的解），刚性问题应改用 ``BDF``/``LSODA``/``Radau``。
 
     参数语义说明：
 
@@ -175,11 +261,15 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
     # ---- 预编译：整数索引映射，替代 rhs 内的字典构造与 list.index 查找 ----
     index_of = {s: i for i, s in enumerate(species_list)}  # 物种名到索引的映射（一次构建）
     compiled: list[tuple[float, tuple, tuple]] = []  # 编译后的反应列表
-    for rxn in reactions:  # 逐反应编译
+    stoich_matrix = np.zeros((len(species_list), len(reactions)), dtype=np.float64)  # 化学计量矩阵 N[i,j] = ν_i,j
+    for j, rxn in enumerate(reactions):  # 逐反应编译
         orders = rxn.order if rxn.order is not None else {s: abs(v) for s, v in rxn.stoichiometry.items() if v < 0}  # 确定速率级数（与 rate() 一致）
         order_terms = tuple((index_of[s], float(n)) for s, n in orders.items())  # (物种索引, 级数) 序列
         stoich_terms = tuple((index_of[s], float(nu)) for s, nu in rxn.stoichiometry.items())  # (物种索引, 计量系数) 序列
+        for idx, nu in stoich_terms:  # 填充计量矩阵
+            stoich_matrix[idx, j] = nu  # 写入 ν_i,j
         compiled.append((float(rxn.rate_constant), order_terms, stoich_terms))  # 存入编译结果
+    laws = _conservation_laws(species_list, stoich_matrix)  # 推导线性守恒量（0.6.7）
 
     eval_count = [0]  # 右端函数调用计数（列表包装以便闭包内修改）
     clip_count = [0]  # 右端负浓度截断事件计数
@@ -267,7 +357,27 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
             f"右端调用 {sol.nfev} 次偏多（耗时 {elapsed:.1f}s）：量级悬殊体系建议按物种设置 atol"
             "（对量级远小于 atol 的物种适当放宽），并确认已使用 BDF/LSODA/Radau 刚性求解器"
         )  # 附注内容
+    # 化学计量守恒量诊断（0.6.7）：s^T·N = 0 ⟹ s·c 沿轨迹恒定，输出实际守恒量并检测真实数值漂移
+    drift = 0.0  # 最大相对漂移
+    for law in laws:  # 逐守恒量检查
+        vec = np.array([law.get(s, 0.0) for s in species_list], dtype=np.float64)  # 守恒量系数向量
+        total = sum(vec[i] * conc[s] for i, s in enumerate(species_list))  # 沿轨迹的守恒量值
+        ref = max(1.0, abs(float(total[0])))  # 相对漂移标尺
+        drift = max(drift, float(np.max(np.abs(total - total[0])) / ref))  # 更新最大相对漂移
+    if laws:  # 存在守恒量时于 message 中列明，避免误把"摩尔总浓度"当守恒量
+        exprs = [" + ".join(f"{c:g}·{s}" if abs(c - 1.0) > 1e-12 else s for s, c in law.items()) for law in laws]  # 格式化表达式
+        notes.append("计量守恒量：" + "；".join(exprs))  # 附注实际守恒关系
+    if drift > _INVARIANT_DRIFT_WARN:  # 真实数值漂移超阈值
+        notes.append(f"警告：计量守恒量最大相对漂移 {drift:.3g} 超过 {_INVARIANT_DRIFT_WARN:g}，"
+                     "请检查求解器容差、计量口径或反应划分")  # 数值失真告警
     message = str(sol.message)  # 基础消息
     if notes:  # 存在附注
         message = f"{message}（{'；'.join(notes)}）"  # 以中文顿号连接附注
-    return ReactorResult(np.atleast_1d(np.asarray(sol.t, dtype=np.float64)), conc, True, message)  # 返回结果对象（时间数组保证 1 维）
+    return ReactorResult(  # 返回结果对象（时间数组保证 1 维）
+        np.atleast_1d(np.asarray(sol.t, dtype=np.float64)),  # 输出时间网格
+        conc,  # 浓度字典
+        True,  # 求解成功标志
+        message,  # 求解器与诊断消息
+        laws,  # 自动推导的守恒量
+        drift,  # 最大相对漂移
+    )  # 返回结果

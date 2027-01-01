@@ -1,6 +1,6 @@
 # 架构设计说明书
 
-> 项目：`pylab-science` ｜ 作者：jinhao mo ｜ 版本：0.6.6 ｜ 许可证：MIT
+> 项目：`pylab-science` ｜ 作者：jinhao mo ｜ 版本：0.6.7 ｜ 许可证：MIT
 
 ## 1. 设计目标与边界
 
