@@ -1,0 +1,28 @@
+name: Tests  # 工作流名称（README 徽章引用此名）
+
+on:  # 触发条件
+  push:
+    branches: [main]  # push 到 main
+  pull_request:
+    branches: [main]  # PR 到 main
+  workflow_dispatch: {}  # 允许手动触发
+
+jobs:  # 任务定义
+  tests:  # 跨版本测试
+    runs-on: ubuntu-latest  # 运行环境
+    strategy:  # Python 版本矩阵
+      fail-fast: false  # 单版本失败不取消其余
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]  # 支持的版本
+    steps:  # 步骤
+      - uses: actions/checkout@v4  # 检出代码
+      - uses: actions/setup-python@v5  # 安装 Python
+        with:
+          python-version: ${{ matrix.python-version }}  # 矩阵版本
+      - name: Install package and test dependencies  # 安装被测包与测试依赖
+        run: |
+          python -m pip install --upgrade pip  # 升级 pip
+          pip install -e .  # 可编辑安装本包（核心依赖 NumPy / SciPy / Matplotlib）
+          pip install pytest pandas thermo  # pytest 框架、DataFrame 兼容测试与对标验证参考库
+      - name: Run full test suite (includes cross-validation)  # 运行全量测试（含对标验证）
+        run: pytest tests/ -q --no-header -p no:warnings  # 缺可选依赖时相应用例自动跳过

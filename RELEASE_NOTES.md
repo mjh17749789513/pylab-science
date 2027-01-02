@@ -2,6 +2,19 @@
 
 发布日期：2027-01-02 ｜ 许可证：MIT（版权持有人：莫谨豪）｜ Python ≥ 3.10 ｜ 核心依赖：NumPy / SciPy / Matplotlib
 
+## 0.8.0 — 跨学科扩展五大模块（2027-01-02）
+
+**新增模块（19 → 24）**
+- `materials`：`Lattice` 六参数晶格（体积、基矢矩阵、倒晶格、`d_hkl` 面间距、cubic/tetragonal/orthorhombic/hexagonal 快捷构造）、`Structure`（分数坐标折叠、最小镜像距离、近邻查询、理论密度、化学式约简、CIF 读写回环）、`xrd_pattern` 粉末 XRD 近似模拟（Bragg 峰位精确、|F|²·Lorentz-偏振、简并晶面按 2θ 合并；教学演示级近似）
+- `echem`：等效电路字符串解析（`R`/`C`/`CPE`/`W`，串联 `-`、并联 `p(...)`）、`simulate_eis` / `fit_eis`（归一化最小二乘、标准误、卡方、`predict`）、`cycle_analysis`（库仑效率/保持率/衰减率，CE>110% 拦截）、`dqdv` 微分容量、`baseline_als`（AsLS）与 `baseline_arpls` 基线校正
+- `econometrics`：R 风格公式 OLS（`I(...)`、`np.log(...)`、`- 1` 去截距、共线检测、受限内建求值）、HC0–HC3 异方差稳健协方差、`iv_2sls`（方括号内生 ~ 工具语法、阶识别检查）、`panel_fe`（组内估计、可选时间效应、组内 R²）；`OLSResult` 输出完整推断表与 R 风格 `summary()`；支持 dict / pandas DataFrame
+- `structbio`：PDB 列格式解析（ATOM/HETATM、多模型取首帧）、原子选择与 Cα 提取、原子间距与链间接触、`Trajectory` 多 MODEL 轨迹 RMSD / 回旋半径序列、`superpose_rmsd` Kabsch 刚体叠合（返回补全平移）
+- `sysbio`：`MetabolicModel` 化学计量矩阵模型（通量界、不可变、`with_bounds` 派生）、`fba` 通量平衡分析（稳态约束 + HiGHS、max/min）、`knockout` 反应敲除、`flux_variability` 通量变异性分析
+
+**测试与文档**
+- 新增 5 个测试文件 43 项（materials 10 / echem 8 / econometrics 9 / structbio 8 / sysbio 8），全量测试套件与 doctest 回归通过
+- `README.md`、`USER_GUIDE.md`（24 模块，新增 §20–§24）、`API_REFERENCE.md`（新增 §21–§25，错误码顺延 §26）、`DEMOS.md`、`INDEX.md`、`ARCHITECTURE.md`、`CHANGELOG.md`、`CITATION.cff`、`pyproject.toml` 同步 0.8.0
+
 ## 0.7.0 — 数值方法五大模块、迭代求解器重写与契约澄清（2027-01-02）
 
 **新增模块（16 → 19）**

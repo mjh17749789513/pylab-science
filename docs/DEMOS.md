@@ -1,8 +1,8 @@
 # Demo 演示
 
-> 作者：莫谨豪 ｜ 版本：0.7.0 ｜ 许可证：MIT ｜ 配套脚本：[`examples/`](../examples/)
+> 作者：莫谨豪 ｜ 版本：0.8.0 ｜ 许可证：MIT ｜ 配套脚本：[`examples/`](../examples/)
 
-本目录统一收录 `pylab-science` 的全部可运行 Demo：四段式快速上手演示、0.7.0 新增的三套专题 Demo，以及原「专项研究」案例（H₂O、乙醇、KCl、MnO₂ 等）。所有脚本均使用仓库相对路径（产物写入仓库 `outputs/`），可在安装后直接运行。
+本目录统一收录 `pylab-science` 的全部可运行 Demo：四段式快速上手演示、专题 Demo，以及原「专项研究」案例（H₂O、乙醇、KCl、MnO₂ 等）。所有脚本均使用仓库相对路径（产物写入仓库 `outputs/`），可在安装后直接运行。
 
 ## 1. 快速上手：四段式综合演示
 
@@ -32,7 +32,7 @@ python examples/pylab_demo.py
 
 另有 [`examples/demo.py`](../examples/demo.py) 提供最短全功能冒烟（热力学、结构、光谱、动力学、滴定、异常与绘图），适合作为测试门禁。
 
-## 2. 专题 Demo（0.7.0 新增与化学 / 物理数学专项）
+## 2. 专题 Demo（化学 / 物理数学 / 数值进阶专项）
 
 | Demo 脚本 | 运行命令 | 覆盖模块 | 实测要点 |
 | --- | --- | --- | --- |
@@ -55,6 +55,6 @@ python examples/pylab_demo.py
 
 ## 4. 教程与 API 参考
 
-- 模块化学习：[`USER_GUIDE.md`](USER_GUIDE.md)（覆盖 `core`、`linalg`、`ode`、`calculus`、`signal`、`structure`、`thermo`、`kinetics`、`spectroscopy`、`data`、`io`、`plotting`、`adapters`、`research`、`special`、`optimize`、`pde`、`compat`、`cli` 全部 19 个模块）
+- 模块化学习：[`USER_GUIDE.md`](USER_GUIDE.md)（覆盖 `core`、`linalg`、`ode`、`calculus`、`signal`、`structure`、`thermo`、`kinetics`、`spectroscopy`、`data`、`io`、`plotting`、`adapters`、`research`、`special`、`optimize`、`pde`、`materials`、`echem`、`econometrics`、`structbio`、`sysbio`、`compat`、`cli` 全部 24 个模块）
 - 签名与契约：[`API_REFERENCE.md`](API_REFERENCE.md)
 - 版本变更：[`CHANGELOG.md`](CHANGELOG.md)

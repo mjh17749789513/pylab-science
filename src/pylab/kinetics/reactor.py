@@ -17,7 +17,7 @@ _CLIP_WARN_RATIO = 0.05  # 右端截断频率告警阈值（截断调用占比�
 _INVARIANT_DRIFT_WARN = 1e-5  # 守恒量相对漂移告警阈值（超过即提示数值或口径问题）
 
 
-def _normalize_int_vec(vec: list[int]) -> list[int]:
+def _normalize_int_vec(vec: list[int]) -> list[int]:  # 整数向量规范化辅助
     """整数向量约分至最简并规范化符号（首个非零系数为正）。"""
     g = 0  # 最大公约数累积
     for x in vec:  # 遍历分量
@@ -33,7 +33,7 @@ def _normalize_int_vec(vec: list[int]) -> list[int]:
     return out  # 返回规范化向量
 
 
-def _conservation_laws(species_list: list[str], stoich_matrix: np.ndarray) -> list[dict[str, float]]:
+def _conservation_laws(species_list: list[str], stoich_matrix: np.ndarray) -> list[dict[str, float]]:  # 守恒量推导
     """由化学计量矩阵左零空间推导全部独立线性守恒量 s（满足 s^T·N = 0，故 s·c 恒定）。
 
     采用精确有理数高斯-约当消元（Fraction），避免浮点 SVD 秩判定与正交基
@@ -152,7 +152,7 @@ class Reaction:  # 基元反应定义
             if order_species and not (order_species & reactants):  # 级数键完全不含反应物（典型误传产物计量）
                 example = dict(self.stoichiometry)  # 构造正确写法示例
                 for sp in sorted(order_species):  # 将误传的键补为产物计量
-                    example[sp] = example.get(sp, 0.0) + float(self.order[sp])
+                    example[sp] = example.get(sp, 0.0) + float(self.order[sp])  # 误传键并入产物计量
                 suggested_products = {s: self.order[s] for s in sorted(order_species)}  # 给出 products 关键字写法
                 raise ValidationError(  # 抛出可诊断异常，杜绝静默平线/发散
                     f"反应 {self.name!r} 的第 4 个参数 order={self.order!r} 未包含任何反应物物种，"
@@ -340,7 +340,7 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
     notes: list[str] = []  # message 附注列表（截断/伪解/性能告警）
     sol_y = np.atleast_2d(np.asarray(sol.y, dtype=np.float64))  # 统一为 (n_species, n_points) 结果矩阵（单物种/单点防御）
     if sol_y.shape[0] < len(species_list):  # 结果行数不足（异常求解器输出防御）
-        sol_y = np.vstack([sol_y, np.zeros((len(species_list) - sol_y.shape[0], sol_y.shape[1]), dtype=np.float64)])
+        sol_y = np.vstack([sol_y, np.zeros((len(species_list) - sol_y.shape[0], sol_y.shape[1]), dtype=np.float64)])  # 不足行补零
     if clip_negative:  # 结果阶段截断（输出保证非负）
         neg_points = int(np.count_nonzero(sol_y < 0.0))  # 结果中负浓度数据点数
         conc = {s: np.maximum(sol_y[i], 0.0) for i, s in enumerate(species_list)}  # 截断数值负浓度并组装字典
@@ -386,7 +386,7 @@ def solve_reactor(species, reactions, y0, t_span, *, method: str = "RK45", rtol:
         exprs = [" + ".join(f"{c:g}·{s}" if abs(c - 1.0) > 1e-12 else s for s, c in law.items()) for law in laws]  # 格式化表达式
         notes.append("计量守恒量：" + "；".join(exprs))  # 附注实际守恒关系
     else:  # 无线性守恒量（0.6.9）：显式声明，避免 drift=0 被误读为"漂移检查已通过"
-        notes.append("无计量线性守恒量（计量矩阵列和存在非零项；守恒量漂移检查不适用）")
+        notes.append("无计量线性守恒量（计量矩阵列和存在非零项；守恒量漂移检查不适用）")  # 显式声明无守恒量
     if drift > _INVARIANT_DRIFT_WARN:  # 真实数值漂移超阈值
         notes.append(f"警告：计量守恒量最大相对漂移 {drift:.3g} 超过 {_INVARIANT_DRIFT_WARN:g}，"
                      "请检查求解器容差、计量口径或反应划分")  # 数值失真告警

@@ -2,6 +2,22 @@
 
 本项目遵循 [语义化版本 2.0.0](https://semver.org/lang/zh-CN/)。
 
+## [0.8.0] - 2027-01-02
+
+### 新增（跨学科扩展五大模块，模块数 19 → 24）
+
+- **`materials` 晶体材料**：`Lattice`（六参数晶格、基矢矩阵、体积、倒晶格、`d_hkl` 面间距、cubic/tetragonal/orthorhombic/hexagonal 快捷构造）、`Structure`（分数坐标折叠、最小镜像距离、近邻查询、理论密度、化学式约简、CIF 读写回环）、`xrd_pattern` 粉末 XRD 近似模拟（Bragg 峰位精确、结构因子 |F|²·Lorentz-偏振、按 2θ 桶合并简并晶面、峰位判定级精度——散射因子按原子序数简化，未含 Debye-Waller，不适用于定量精修）。
+- **`echem` 电化学**：等效电路字符串解析器 `CircuitParser`（`R`/`C`/`CPE`/`W`，串联 `-`、并联 `p(...)`，组内逗号分隔）、`simulate_eis` / `fit_eis`（实部虚部堆叠归一化最小二乘、参数标准误、卡方、`predict` 重构）、电池循环 `cycle_analysis`（库仑效率、容量保持率、线性衰减率、最优/最差循环、CE>110% 拦截）、微分容量 `dqdv`（排序、中心差分、滑动平均平滑）、基线校正 `baseline_als`（AsLS）与 `baseline_arpls`（自适应权重、指数截断防溢出）。
+- **`econometrics` 计量经济学**：R 风格公式 OLS `ols`（`I(...)`、`np.log(...)` 变换、`- 1` / `0 +` 去截距、完全共线检测、受限内建白名单 + 警告静默求值）、异方差稳健协方差 `HC0`–`HC3`（杠杆值夹心公式）、工具变量 `iv_2sls`（`y ~ x + [内生 ~ 工具]` 方括号语法、阶识别检查、两阶段三明治协方差）、面板固定效应 `panel_fe`（按实体组内去均值、可选时间虚拟变量、自由度扣除实体数、组内 R²）；`OLSResult` 统一输出系数/标准误/t/p/95% CI/R²/AIC/BIC/F 与 R 风格 `summary()` 文本表，支持 dict 与 pandas DataFrame 输入。
+- **`structbio` 结构生物学**：PDB 列格式解析 `parse_pdb`（ATOM/HETATM、多模型取首帧、缺元素列启发式补全）、`PDBStructure`（链/残基名/残基号/元素/原子名选择、Cα 提取、原子间距、链间界面接触）、`Trajectory`（多 MODEL 轨迹解析、`rmsd_series` 首帧/平均构象参考、`radius_of_gyration_series`、原子子集选择）、`superpose_rmsd`（复用 `structure.geometry.kabsch_align`，返回补全平移后的完整刚体变换）。
+- **`sysbio` 系统生物学**：`MetabolicModel` 化学计量矩阵模型（反应字典、通量界、不可变、`with_bounds` 派生）、通量平衡分析 `fba`（稳态 S·v=0、HiGHS 线性规划、max/min 双向）、反应敲除 `knockout`（界置零后重优化、不可行转 `ConvergenceError`）、通量变异性分析 `flux_variability`（目标值保持 fraction 比例内逐反应求 min/max 范围）。
+
+### 文档同步
+
+- `README.md`、`docs/USER_GUIDE.md`（24 模块，新增 §20–§24 五个跨学科模块章节，综合案例与错误码顺延为 §25/§26）、`docs/API_REFERENCE.md`（新增 §21–§25，错误码顺延为 §26）、`docs/INDEX.md`、`docs/ARCHITECTURE.md`、`CITATION.cff`、`pyproject.toml`。
+- 新增测试 5 个文件 43 项用例（materials 10 / echem 8 / econometrics 9 / structbio 8 / sysbio 8），全量测试套件与 doctest 回归通过。
+
+
 ## [0.7.0] - 2027-01-02
 
 ### 新增（数值方法五大模块，模块数 16 → 19）

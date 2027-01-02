@@ -1,5 +1,10 @@
 # pylab-science
 
+[![Tests](https://github.com/mjh17749789513/pylab-science/actions/workflows/tests.yml/badge.svg)](https://github.com/mjh17749789513/pylab-science/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/pylab-science)](https://pypi.org/project/pylab-science/)
+[![Python](https://img.shields.io/pypi/pyversions/pylab-science)](https://pypi.org/project/pylab-science/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 > 集成 NumPy、SciPy、Matplotlib 与物理化学库生态的第三方科学计算库
 
 **辨析**：本库与 `matplotlib.pylab` **无任何关系**，也不提供 `from pylab import *` 式的全局命名空间注入；绘图请使用 `import matplotlib.pyplot as plt`，或本库的 `pylab.plotting` 封装。详见下方[命名隔离与迁移](#命名隔离与迁移)。
@@ -8,7 +13,7 @@
 | --- | --- |
 | 分发名称 | `pylab-science` |
 | 规范导入名 | `pylab_science`（兼容别名 `pylib`，无历史冲突环境亦可直接 `import pylab`） |
-| 当前版本 | `0.7.0` |
+| 当前版本 | `0.8.0` |
 | Demo 演示 | `examples/pylab_demo.py`（四段式快速上手）、`examples/advanced_numerics_demo.py`（0.7.0 数值进阶）；`examples/h2o_study.py` 等专项案例归档于 [Demo 演示](docs/DEMOS.md) |
 | 作者 / 维护者 | **莫谨豪** |
 | 许可证 | [MIT License](LICENSE) |
@@ -16,7 +21,7 @@
 | 必需依赖 | `numpy>=1.24`、`scipy>=1.10`、`matplotlib>=3.7` |
 | 命令行工具 | `pylab-check`、`pylib-check` |
 
-**许可证**：[MIT](LICENSE) ｜ **Python**：3.10+ ｜ **逐行注释覆盖率**：100% ｜ **测试**：261 passed
+**许可证**：[MIT](LICENSE) ｜ **Python**：3.10+ ｜ **测试**：[![Tests](https://github.com/mjh17749789513/pylab-science/actions/workflows/tests.yml/badge.svg)](https://github.com/mjh17749789513/pylab-science/actions/workflows/tests.yml) CI 全量运行（本地 `pytest -q` 可复现）｜ **对标验证**：见[对标验证](#对标验证)表（含可重复运行脚本）
 
 ---
 
@@ -51,7 +56,7 @@
 2. **优雅降级**：可选后端缺失时不崩溃，自动回退到内置实现，或抛出带精确安装命令的 `BackendNotFoundError`。
 3. **统一单位契约**：内置轻量 `Quantity` 与量纲向量校验，支持 `degC / K / bar / atm / mmHg / kJ/mol / cm^-1` 等常用物理化学单位及复合单位。
 4. **不污染全局状态**：顶层只导出受控符号，与 `matplotlib.pylab` 明确隔离。
-5. **逐行注释与全量测试**：全部源码逐行注释，测试用例覆盖每个公开 API 的正常路径与错误抛出。
+5. **全量测试与跨库对标验证**：300+ 测试用例覆盖每个公开 API 的正常路径与错误抛出；关键结果（Antoine 蒸气压、Kabsch 叠合）与 `thermo` / SciPy 权威实现定量对标并固化为 CI 用例。
 
 ---
 
@@ -225,6 +230,62 @@ print(v, f"{v.relative:.2%}")                                  # 5 ± 0.291548 m
 
 完整可运行示例见 [`examples/demo.py`](examples/demo.py) 与 [`examples/advanced_numerics_demo.py`](examples/advanced_numerics_demo.py)。
 
+### 8. 跨学科扩展（0.8.0 新增）
+
+```python
+import numpy as np
+import pylab_science as pl
+
+# 晶体材料：晶格 / 结构 / CIF / XRD
+lat = pl.materials.Lattice.cubic(4.21)
+mgo = pl.materials.Structure(lat, ["Mg", "O", "Mg", "O"],
+                             [[0, 0, 0], [0.5, 0, 0], [0.5, 0.5, 0.5], [0, 0.5, 0.5]])
+print(mgo.formula(), f"{mgo.density:.3f} g/cm3", f"{lat.d_hkl(2, 0, 0):.4f}")   # MgO 1.794 g/cm3 2.1050
+mgo.to("MgO.cif"); mgo2 = pl.materials.Structure.from_file("MgO.cif")           # CIF 读写回环
+xrd = pl.materials.xrd_pattern(mgo, two_theta_range=(10, 90))
+print([(round(t, 2), round(i, 1), h) for t, i, h in xrd.peak_table()[:3]])
+
+# 电化学：EIS 等效电路拟合
+f = np.logspace(-2, 4, 60)
+Z = pl.echem.simulate_eis(f, "R_0-p(R_1,C_1)-W_1", [0.01, 0.005, 0.1, 0.005])
+fit = pl.echem.fit_eis(f, Z, "R_0-p(R_1,C_1)-W_1", [0.02, 0.01, 0.05, 0.01])
+print(np.round(fit.params, 5), f"chi2={fit.chi_square:.2e}")                     # 真值 [0.01 0.005 0.1 0.005]
+cyc = pl.echem.cycle_analysis([1.0, 1.02, 1.04, 1.03], [0.99, 1.00, 1.01, 0.95])
+print(np.round(cyc.coulombic_efficiency, 2), f"fade={cyc.fade_rate_per_cycle:.3f}%/cycle")
+
+# 计量经济学：HC3 稳健标准误 / IV / 面板固定效应
+rng = np.random.default_rng(2)
+n = 500
+abil = rng.normal(0, 1, n); dist = rng.normal(0, 1, n)
+edu = 12 + 0.5 * abil - 1.2 * dist + rng.normal(0, 1.0, n)                      # 教育内生（受能力影响）
+wage = 5 + 0.8 * edu + 2.0 * abil + rng.normal(0, 1, n)
+iv = pl.econometrics.iv_2sls("wage ~ [edu ~ dist]", {"wage": wage, "edu": edu, "dist": dist})
+biased = pl.econometrics.ols("wage ~ edu", {"wage": wage, "edu": edu})
+print(round(float(biased.params[1]), 3), "->", round(float(iv.params[1]), 3))   # 1.185 -> 0.81（真值 0.8）
+ent = np.repeat(np.arange(20), 5); x = rng.normal(0, 1, 100)
+fe = pl.econometrics.panel_fe("y ~ x", {"y": 3 + 1.5 * x + np.repeat(rng.normal(0, 2, 20), 5) + rng.normal(0, 0.5, 100), "x": x}, entity=ent)
+print("FE x =", round(float(fe.params[0]), 3), "R2w =", round(fe.r2_within, 3))  # ≈1.5
+
+# 结构生物学：PDB 解析与轨迹分析
+st = pl.structbio.parse_pdb("ATOM      1  CA  ALA A   1       1.000   1.000   1.000  1.00 20.00           C\nEND")
+rng = np.random.default_rng(4)
+base = rng.normal(0, 1, (10, 3))
+traj = pl.structbio.Trajectory([base, base + rng.normal(0, 0.05, (10, 3))])
+print(traj.rmsd_series(), np.round(traj.radius_of_gyration_series(), 3))
+
+# 系统生物学：代谢网络 FBA
+model = pl.sysbio.MetabolicModel(
+    ["A", "B", "X"],
+    {"EX_A": {"stoich": {"A": -1}, "lb": -10, "ub": 0},
+     "v1": {"stoich": {"A": -1, "B": 1}},
+     "BIOMASS": {"stoich": {"B": -1, "X": 1}},
+     "EX_X": {"stoich": {"X": -1}, "lb": 0}})
+sol = pl.sysbio.fba(model, "BIOMASS")
+print(sol.objective_value, sol.flux_table())                                     # 10.0 {...}
+```
+
+完整可运行示例见 [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) §20–§24。
+
 ## Demo 演示
 
 `pylab-science` 的全部可运行示例统一归入 **Demo 演示**，不再单列专项研究章节。四段式主演示涵盖动力学与守恒量诊断、速率约定对照、光谱模拟与峰定位、热力学与异常防护：
@@ -253,7 +314,7 @@ python examples/pylab_demo.py
 
 ## 教程与模块覆盖
 
-规范化教程 [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) 按 19 个模块逐节覆盖全部公开 API：`core`（基础设施与不确定度传播）、`linalg`（稠密 / 稀疏 / 迭代）、`ode`、`calculus`（含多维积分与 Monte Carlo）、`signal`（FFT / 功率谱 / 降噪）、`structure`、`thermo`、`kinetics`、`spectroscopy`、`data`、`io`、`plotting`、`adapters`、`research`、`special`（特殊函数）、`optimize`（最小化与曲线拟合）、`pde`（一维热传导 / 波动有限差分）、`compat`、`cli`。
+规范化教程 [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) 按 24 个模块逐节覆盖全部公开 API：`core`（基础设施与不确定度传播）、`linalg`（稠密 / 稀疏 / 迭代）、`ode`、`calculus`（含多维积分与 Monte Carlo）、`signal`（FFT / 功率谱 / 降噪）、`structure`、`thermo`、`kinetics`、`spectroscopy`、`data`、`io`、`plotting`、`adapters`、`research`、`special`（特殊函数）、`optimize`（最小化与曲线拟合）、`pde`（一维热传导 / 波动有限差分）、`materials`（晶体结构与 XRD 模拟）、`echem`（EIS 等效电路拟合与电池数据分析）、`econometrics`（OLS / 稳健标准误 / IV / 面板）、`structbio`（PDB 解析与轨迹分析）、`sysbio`（代谢网络 FBA）、`compat`、`cli`。
 
 ---
 
@@ -380,7 +441,8 @@ pylab-science/
 ```bash
 cd pylab-science
 pip install -e '.[dev]'
-pytest -q                                  # 261 个用例，覆盖正常路径与错误抛出
+pytest -q                                  # 300+ 用例，覆盖正常路径与错误抛出
+pytest tests/test_cross_validation_080.py  # 跨库对标验证（Antoine vs thermo、Kabsch vs SciPy）
 python examples/pylab_demo.py              # 四段式综合演示，导出 outputs/pylab_demo_figure.png
 python examples/demo.py                    # 全功能冒烟，导出 outputs/pylab_demo.png
 python examples/h2o_study.py               # H₂O 研究 Demo
@@ -395,10 +457,42 @@ pylab-check backends                       # 后端自检
 
 质量约定：
 
-- 所有 `.py` 文件**逐行注释**，注释覆盖率检查为 100%（0 行未注释）。
+- 全部源码逐行注释（仓库内 `python tools/check_comments.py` 可复现校验，CI 随测试套件运行）。
 - 每个公开 API 均具备正常路径与异常路径断言，异常类型与错误消息可验证。
 - 核心计算仅使用 SI 单位，输入 `Quantity` 自动完成量纲校验与换算。
 - 数值精度容差在测试中显式声明，避免平台相关浮点误差导致误报。
+
+---
+
+## 对标验证
+
+不承诺"与权威库一致"这类无法检验的话——下表每一行都固化为可重复运行的断言：`pytest tests/test_cross_validation_080.py`（`thermo` 为可选依赖，未安装时对应用例自动跳过；SciPy 用例始终运行）。
+
+### Antoine 蒸气压：`thermo.antoine_vapor_pressure` vs `thermo` 库
+
+在 pylab 内置 Antoine 系数标定区间内均匀取 10 个温度点，与 `thermo.Chemical.VaporPressure`（Wagner 等全程多模型关联式）对比（thermo 0.6.1）：
+
+| 物质 | 温度区间（°C） | 最大相对差异 | 平均相对差异 |
+| --- | --- | --- | --- |
+| 苯 | [10, 200] | 1.02% | 0.23% |
+| 甲苯 | [20, 200] | 0.26% | 0.10% |
+| 乙醇 | [0, 78] | 1.69% | 0.55% |
+| 水 | [1, 100] | 0.69% | 0.38% |
+| 甲醇 | [15, 84] | 0.28% | 0.25% |
+| 丙酮 | [0, 80] | 0.63% | 0.34% |
+
+> 差异来源是**模型**而非实现：pylab 用 Antoine 三参数简化式，`thermo` 用 Wagner 等全程关联式。测试契约设定为相对差异 < 2%。
+
+### Kabsch 叠合：`structure.kabsch_align` vs `scipy.spatial.transform.Rotation.align_vectors`
+
+50 组随机刚体变换（30 点 + N(0, 0.15) 各向同性噪声）：
+
+| 指标 | 实测 | 契约 |
+| --- | --- | --- |
+| 旋转矩阵逐元素最大差 `max\|ΔR\|` | **2.2e-15** | < 1e-10 |
+| RMSD 最大偏差（换算口径后） | **6.9e-15** | < 1e-10 |
+
+> 口径说明：`scipy.align_vectors` 返回的 `rmsd` 为 `√N × 标准 RMSD`（未除以点数 N），换算后与 pylab 的标准 RMSD 在机器精度一致。
 
 ---
 
@@ -416,7 +510,7 @@ twine upload dist/*             # 上传至 PyPI（需凭据）
 1. `pyproject.toml` 中的 `version` 与 `docs/CHANGELOG.md` 一致；
 2. `LICENSE` 中的版权年份与作者 `莫谨豪` 正确；
 3. `README.md` 与 `docs/` 的示例均可实际运行；
-4. `pytest -q` 全绿且逐行注释校验为 0 行未注释；
+4. `pytest -q` 全绿（含跨库对标验证用例；本地无可选依赖时相应用例自动跳过）；
 5. `twine check dist/*` 无警告。
 
 ---

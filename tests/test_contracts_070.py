@@ -53,4 +53,4 @@ def test_top_level_exports_new_subpackages():  # 顶层导出契约
     for name in ("special", "optimize", "pde"):  # 新增三个子包
         assert hasattr(pl, name)  # 顶层可见
     assert hasattr(pl, "Uncertainty") and hasattr(pl.core, "Uncertainty")  # 不确定度类型
-    assert pl.__version__ == "0.7.0"  # 版本号
+    assert pl.__version__ == "0.8.0"  # 版本号（0.8.0 起同步维护）

@@ -1,8 +1,8 @@
 # pylab-science 文档导航
 
-> 作者：莫谨豪 ｜ 版本：0.7.0 ｜ 许可证：MIT
+> 作者：莫谨豪 ｜ 版本：0.8.0 ｜ 许可证：MIT
 
-本目录包含 `pylab-science` 的规范化文档体系。教程按 19 个模块完整覆盖公开 API；全部可运行示例（含原专项研究案例）统一归入 Demo 演示。
+本目录包含 `pylab-science` 的规范化文档体系。教程按 24 个模块完整覆盖公开 API；全部可运行示例（含原专项研究案例）统一归入 Demo 演示。
 
 ## 阅读路径
 
@@ -19,9 +19,9 @@
 | --- | --- | --- |
 | [INSTALLATION.md](INSTALLATION.md) | 安装手册 | 环境要求、安装方式、extras 分组、自检与故障排查 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 架构设计 | 五层架构、包布局、单位契约、后端降级、插件机制、命名隔离 |
-| [USER_GUIDE.md](USER_GUIDE.md) | 规范化教程 | 19 个模块全部公开 API 的逐节讲解与可运行示例 |
+| [USER_GUIDE.md](USER_GUIDE.md) | 规范化教程 | 24 个模块全部公开 API 的逐节讲解与可运行示例 |
 | [API_REFERENCE.md](API_REFERENCE.md) | API 手册 | 全部公开 API 的签名、参数、返回值与异常 |
-| [DEMOS.md](DEMOS.md) | Demo 演示 | 四段式主演示、0.7.0 三套专题 Demo、原专项研究 Demo 案例归档、产物与守恒量判读 |
+| [DEMOS.md](DEMOS.md) | Demo 演示 | 四段式主演示、专题 Demo、原专项研究 Demo 案例归档、产物与守恒量判读 |
 | [demos/H2O_STUDY.md](demos/H2O_STUDY.md) | Demo 案例报告 | H₂O 相平衡、物性、热化学、解离与光谱模型 |
 | [demos/H2O_VALIDATION.md](demos/H2O_VALIDATION.md) | Demo 案例报告 | H₂O 18 组指标 / 94 个 IAPWS / NIST / CRC 参考点误差统计 |
 | [demos/SUBSTANCE_VALIDATION.md](demos/SUBSTANCE_VALIDATION.md) | Demo 案例报告 | 乙醇 / KCl / MnO₂ 17 组指标 / 50 个参考点误差分析 |

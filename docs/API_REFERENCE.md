@@ -695,7 +695,69 @@ back = pl.signal.irfft(spec, n=n)                        # 逆变换复原
 
 ---
 
-## 21. 错误码与诊断约定
+## 21. `materials` — 晶体材料（0.8.0 新增）
+
+| API | 签名 | 说明 |
+| --- | --- | --- |
+| `Lattice` | `Lattice(a, b, c, alpha=90, beta=90, gamma=90)` | 不可变六参数晶格；退化组合抛 `ValidationError` |
+| `Lattice.cubic / tetragonal / orthorhombic / hexagonal` | 快捷构造 | 六方 γ=120° |
+| `Lattice.from_parameters` | `(六参数序列)` | 长度 6 数组构造 |
+| `Lattice.matrix / volume / reciprocal` | 属性 | 3×3 基矢矩阵（Å）/ 体积（Å³）/ 倒晶格对象 |
+| `Lattice.d_hkl` | `(h, k, l) -> float` | 晶面间距 d（Å）；(0,0,0) 非法 |
+| `Structure` | `Structure(lattice, species, frac_coords)` | 不可变晶体结构；分数坐标折叠到 [0,1) |
+| `Structure.density / cart_coords / composition / formula` | 属性与方法 | 理论密度 g/cm³、笛卡尔坐标、组成、约简化学式 |
+| `Structure.distance / neighbors` | 最小镜像距离与近邻查询 | `(i, j)` / `(center, radius)` |
+| `Structure.to / from_file` | CIF 写 / 读 | 仅支持 P1 设置；缺晶胞参数抛 `ValidationError` |
+| `xrd_pattern` | `(structure, wavelength="CuKa", two_theta_range=(10, 90))` | 粉末 XRD 近似模拟；峰位精确、强度为 \|F\|²·LP 近似（教学演示级） |
+| `XRDResult` | `.two_theta / .intensity / .hkl / .peak_table()` | 峰位（度）、归一化强度（0–100）、晶面指数与峰表 |
+
+## 22. `echem` — 电化学（0.8.0 新增）
+
+| API | 签名 | 说明 |
+| --- | --- | --- |
+| `CircuitParser` | `CircuitParser(circuit)` | 解析 `"R_0-p(R_1,C_1)-W_1"` 语法；`n_params` / `param_names` |
+| `simulate_eis` | `(frequencies, circuit, params)` | 由参数生成复阻抗谱（无噪声） |
+| `fit_eis` | `(frequencies, Z, circuit, initial_guess)` | EIS 等效电路拟合 → `EISFitResult`；未收敛抛 `ConvergenceError` |
+| `EISFitResult` | `.params / .stderr / .chi_square / .predict(f)` | 拟合参数、标准误、卡方与阻抗重构 |
+| `cycle_analysis` | `(capacity_charge, capacity_discharge)` | 电池循环分析 → `CycleResult`（CE、保持率、衰减率、最优/最差循环） |
+| `dqdv` | `(voltage, capacity, window=5)` | 微分容量曲线 `(V, dQ/dV)`；电压须严格递增 |
+| `baseline_als` | `(y, lam=1e5, p=0.01, niter=10)` | AsLS 基线校正 → `(baseline, corrected)` |
+| `baseline_arpls` | `(y, lam=1e5, ratio=1e-6, nmax=50)` | arPLS 自适应基线校正 |
+
+## 23. `econometrics` — 计量经济学（0.8.0 新增）
+
+| API | 签名 | 说明 |
+| --- | --- | --- |
+| `ols` | `(formula, data, cov_type="nonrobust")` | R 风格公式 OLS；`cov_type` ∈ nonrobust / HC0–HC3；完全共线抛 `ValidationError` |
+| `iv_2sls` | `(formula, data, robust=True)` | 2SLS：`"y ~ x + [内生 ~ 工具]"`；工具不足抛不可识别异常 |
+| `panel_fe` | `(formula, data, entity, time=None)` | 个体固定效应（组内估计）；可选时间虚拟变量；`.r2_within` |
+| `OLSResult` | `.params / .bse / .tvalues / .pvalues / .conf_int / .r2 / .adj_r2 / .aic / .bic / .fvalue / .summary()` | 统一推断输出；不可变 |
+| 公式语法 | `I(x**2)`、`np.log(x)`、`- 1` / `0 +` | 变换与去截距；受限内建求值；结果含 NaN 抛 `ValidationError` |
+
+## 24. `structbio` — 结构生物学（0.8.0 新增）
+
+| API | 签名 | 说明 |
+| --- | --- | --- |
+| `parse_pdb` | `(路径或 PDB 文本)` | 解析 ATOM/HETATM（多 MODEL 取首帧）→ `PDBStructure` |
+| `PDBStructure.select` | `(chain, resname, resid, element, name)` | 原子选择；无匹配抛带条件摘要的 `ValidationError` |
+| `PDBStructure.ca_coords / distance / contacts / residues` | 几何查询 | Cα 坐标、原子间距、链间接触（`chains=("A","B")`）、残基列表 |
+| `parse_trajectory / Trajectory` | 多 MODEL 轨迹 | 帧数一致校验；不可变 |
+| `Trajectory.rmsd_series` | `(reference="first"/"average", selection=None)` | 各帧叠合 RMSD 序列（Å） |
+| `Trajectory.radius_of_gyration_series` | `(selection=None)` | 各帧回旋半径序列（Å） |
+| `superpose_rmsd` | `(P, Q) -> (rmsd, rot, trans)` | Kabsch 刚体叠合；`P @ rot.T + trans` 复现叠合 |
+
+## 25. `sysbio` — 系统生物学（0.8.0 新增）
+
+| API | 签名 | 说明 |
+| --- | --- | --- |
+| `MetabolicModel` | `MetabolicModel(metabolites, reactions)` | 化学计量矩阵模型；反应 = `{"stoich": {底物: 负, 产物: 正}, "lb": 0, "ub": 1000}` |
+| `MetabolicModel.with_bounds` | `(name, lb, ub)` | 返回修改界后的派生模型（原模型不可变） |
+| `fba` | `(model, objective, direction="max")` | 通量平衡分析（稳态 S·v=0，HiGHS）→ `FBAResult`；不可行抛 `ConvergenceError` |
+| `FBAResult` | `.objective_value / .fluxes / .flux(r) / .flux_table() / .active_reactions` | 最优目标值、通量分布与活性反应 |
+| `knockout` | `(model, reaction, objective)` | 反应敲除（界置零重优化）→ 敲除后 `FBAResult` |
+| `flux_variability` | `(model, objective, fraction=0.9)` | 通量变异性分析 → `{反应: (min, max)}`；fraction ∈ (0, 1] |
+
+## 26. 错误码与诊断约定
 
 本库不使用数字错误码，而通过异常类型 + 消息文本表达错误语义。典型消息格式：
 

@@ -1,8 +1,8 @@
 # pylab-science 规范化教程
 
-> 作者：莫谨豪 ｜ 版本：0.7.0 ｜ 许可证：MIT ｜ 配套示例：[`examples/pylab_demo.py`](../examples/pylab_demo.py) 与 [`docs/DEMOS.md`](DEMOS.md)
+> 作者：莫谨豪 ｜ 版本：0.8.0 ｜ 许可证：MIT ｜ 配套示例：[`examples/pylab_demo.py`](../examples/pylab_demo.py) 与 [`docs/DEMOS.md`](DEMOS.md)
 
-本教程按 `pylab-science` 的 19 个模块逐节展开，覆盖全部公开 API 与核心契约。所有示例统一使用 `import pylab_science as pl`（库的实现包为 `pylab`，兼容入口为 `pylib`）。涉及 `research` 专题模型的案例统一归入 [Demo 演示](DEMOS.md)，本教程仅说明其调用入口。0.7.0 新增的 `special`（特殊函数）、`optimize`（最优化与拟合）、`pde`（偏微分方程有限差分）以及 `core.uncertainty`（不确定度传播）、`calculus` 多维积分见 §1.7、§4.2、§17–§19。
+本教程按 `pylab-science` 的 24 个模块逐节展开，覆盖全部公开 API 与核心契约。所有示例统一使用 `import pylab_science as pl`（库的实现包为 `pylab`，兼容入口为 `pylib`）。涉及 `research` 专题模型的案例统一归入 [Demo 演示](DEMOS.md)，本教程仅说明其调用入口。0.7.0 新增的 `special`（特殊函数）、`optimize`（最优化与拟合）、`pde`（偏微分方程有限差分）以及 `core.uncertainty`（不确定度传播）、`calculus` 多维积分见 §1.7、§4.1、§17–§19；0.8.0 新增的 `materials`、`echem`、`econometrics`、`structbio`、`sysbio` 见 §20–§24。
 
 ## 目录
 
@@ -25,7 +25,12 @@
 17. [special — 特殊函数](#17-special--特殊函数)
 18. [optimize — 最优化与拟合](#18-optimize--最优化与拟合)
 19. [pde — 偏微分方程有限差分](#19-pde--偏微分方程有限差分)
-20. [综合案例：乙酸乙酯皂化反应](#20-综合案例乙酸乙酯皂化反应)
+20. [materials — 晶体材料](#20-materials--晶体材料)
+21. [echem — 电化学](#21-echem--电化学)
+22. [econometrics — 计量经济学](#22-econometrics--计量经济学)
+23. [structbio — 结构生物学](#23-structbio--结构生物学)
+24. [sysbio — 系统生物学](#24-sysbio--系统生物学)
+25. [综合案例：乙酸乙酯皂化反应](#25-综合案例乙酸乙酯皂化反应)
 
 ---
 
@@ -685,7 +690,181 @@ print(wave.u[-1, 10])                                  # ≈ 0.8094（解析解 
 
 ---
 
-## 20. 综合案例：乙酸乙酯皂化反应
+## 20. materials — 晶体材料（0.8.0 新增）
+
+`Lattice` 用六个晶格参数（a、b、c，α、β、γ）描述三维晶格，`Structure` 由晶格 + 物种列表 + 分数坐标组成晶体结构；`xrd_pattern` 按 Bragg 条件模拟粉末衍射峰位。
+
+```python
+import numpy as np
+import pylab_science as pl
+
+lat = pl.materials.Lattice.cubic(4.21)                     # 立方晶格 a = b = c = 4.21 Å
+mgo = pl.materials.Structure(lat, ["Mg", "O", "Mg", "O"],   # 结构 = 晶格 + 物种 + 分数坐标
+                             [[0, 0, 0], [0.5, 0, 0], [0.5, 0.5, 0.5], [0, 0.5, 0.5]])
+print(mgo.formula(), f"{mgo.density:.3f}", f"{mgo.volume:.3f}")   # MgO 1.794 74.618
+print(f"{lat.d_hkl(2, 0, 0):.4f}")                          # d(200) = 2.1050 Å
+print(f"{mgo.distance(0, 1):.4f}")                          # 最小镜像 Mg–O = 2.1050 Å
+print(mgo.neighbors(0, 2.5))                                # 截断半径内近邻 (索引, 元素, 距离)
+
+mgo.to("MgO.cif")                                           # 导出 CIF（P1 设置）
+mgo2 = pl.materials.Structure.from_file("MgO.cif")          # 读回
+assert np.allclose(mgo2.frac_coords, mgo.frac_coords, atol=1e-6)
+
+xrd = pl.materials.xrd_pattern(mgo, two_theta_range=(10, 90))   # CuKa 默认波长 1.5406 Å
+for tt, inten, hkl in xrd.peak_table()[:3]:                  # 按强度降序峰表
+    print(f"2theta={tt:.2f}  I={inten:.1f}  {hkl}")
+```
+
+> **近似声明（加粗）**：`xrd_pattern` 的峰位由 Bragg 条件精确给出，强度按 |F|²·Lorentz-偏振近似（散射因子取原子序数、逐等价晶面求和），**仅适用于峰位判定与教学演示，不适用于定量精修**（未含 Debye-Waller 因子、择优取向与实际散射因子表）。
+
+`Lattice` 另提供 `tetragonal` / `orthorhombic` / `hexagonal` 快捷构造、`from_parameters` 六参数构造、`reciprocal` 倒晶格与 `matrix` 基矢矩阵；退化夹角（线性相关）与负晶格常数在构造期抛 `ValidationError`。`Structure` 分数坐标自动折叠到 [0, 1)，`select`-式过滤请用 `composition()` / `formula()`。
+
+## 21. echem — 电化学（0.8.0 新增）
+
+等效电路用字符串描述：串联用 `-`，并联组写 `p(元件,元件)`（组内用逗号）；元件 `R`（电阻）、`C`（电容）、`CPE`（常相位元件，参数 Q 与 alpha）、`W`（半无限 Warburg）。
+
+```python
+import numpy as np
+import pylab_science as pl
+
+# EIS：先按真值合成谱，再从偏移初值拟合回来
+f = np.logspace(-2, 4, 60)                                   # 频率 0.01 Hz ~ 10 kHz
+Z = pl.echem.simulate_eis(f, "R_0-p(R_1,C_1)-W_1", [0.01, 0.005, 0.1, 0.005])
+fit = pl.echem.fit_eis(f, Z, "R_0-p(R_1,C_1)-W_1", [0.02, 0.01, 0.05, 0.01])
+print(np.round(fit.params, 5), f"chi2={fit.chi_square:.2e}")  # [0.01 0.005 0.1 0.005] 3.98e-34
+print(fit.param_names)                                       # ('r_0', 'r_1', 'c_1', 'w_1')
+Z_pred = fit.predict(f)                                      # 用拟合参数重构阻抗
+
+# 电池循环分析：库仑效率、保持率、衰减率
+cyc = pl.echem.cycle_analysis([1.0, 1.02, 1.04, 1.03],       # 充电容量
+                              [0.99, 1.00, 1.01, 0.95])      # 放电容量
+print(np.round(cyc.coulombic_efficiency, 2),                  # [99. 98.04 97.12 92.23]
+      f"fade={cyc.fade_rate_per_cycle:.3f}%/cycle",           # 平均每循环衰减
+      f"mean_ce={cyc.mean_ce:.2f}%")                          # 96.60%
+
+# 微分容量 dQ/dV 与基线校正
+v = np.linspace(3.0, 4.5, 100)
+q = 0.5 * np.log(v - 2.9) + 0.01 * np.sin(50 * v)
+vv, dd = pl.echem.dqdv(v, q, window=7)                       # 返回 (V 中点, 平滑 dQ/dV)
+y = np.sin(np.linspace(0, 10, 200)) + np.linspace(0, 3, 200)  # 峰 + 漂移
+baseline, corrected = pl.echem.baseline_als(y, lam=1e6, p=0.01)  # AsLS
+_baseline2, corrected2 = pl.echem.baseline_arpls(y, lam=1e6)     # arPLS 自适应
+```
+
+`fit_eis` 收敛失败抛 `ConvergenceError`；CPE 的 alpha 必须在 (0, 1]；`cycle_analysis` 检测到库仑效率 > 110% 时抛 `ValidationError`（提示充放电容量可能颠倒）。基线校正适用于 CV、拉曼、XRD、FTIR 等一维谱线。
+
+## 22. econometrics — 计量经济学（0.8.0 新增）
+
+公式语法与 R/statsmodels 一致：`y ~ x1 + x2`（默认含截距），`I(x**2)` 原样数学表达式，`np.log(x)` 函数变换，`- 1` 或 `0 +` 去截距；数据支持 dict 或 pandas DataFrame。
+
+```python
+import numpy as np
+import pylab_science as pl
+
+rng = np.random.default_rng(0)
+n = 200
+edu, abil = rng.normal(12, 2, n), rng.normal(0, 1, n)
+wage = 5 + 0.8 * edu + 2.0 * abil + rng.normal(0, 1, n)
+d = {"wage": wage, "edu": edu, "abil": abil, "exp": rng.uniform(0.5, 10.0, n)}
+
+res = pl.econometrics.ols("wage ~ edu + abil + I(edu**2)", d, cov_type="HC3")
+print(res.names)                                             # ('Intercept', 'edu', 'abil', 'I(edu**2)')
+print(np.round(res.params, 3), np.round(res.pvalues, 4))     # 系数与 p 值
+print(res.summary())                                         # R 风格文本回归表
+
+# 工具变量 2SLS：能力不可观测且与教育相关时，用 [内生 ~ 工具] 方括号语法
+rng = np.random.default_rng(2)
+n = 500
+abil, dist = rng.normal(0, 1, n), rng.normal(0, 1, n)
+edu = 12 + 0.5 * abil - 1.2 * dist + rng.normal(0, 1.0, n)   # 教育内生
+wage = 5 + 0.8 * edu + 2.0 * abil + rng.normal(0, 1, n)
+biased = pl.econometrics.ols("wage ~ edu", {"wage": wage, "edu": edu})
+iv = pl.econometrics.iv_2sls("wage ~ [edu ~ dist]", {"wage": wage, "edu": edu, "dist": dist})
+print(round(float(biased.params[1]), 3), "->", round(float(iv.params[1]), 3))   # 1.185 -> 0.81（真值 0.8）
+
+# 面板固定效应：按实体组内去均值消除个体效应
+ent = np.repeat(np.arange(20), 5)                            # 20 个个体 × 5 期
+x = rng.normal(0, 1, 100)
+alpha = np.repeat(rng.normal(0, 2, 20), 5)                   # 个体固定效应（不可观测）
+y = 3 + 1.5 * x + alpha + rng.normal(0, 0.5, 100)
+fe = pl.econometrics.panel_fe("y ~ x", {"y": y, "x": x}, entity=ent)
+print("FE x =", round(float(fe.params[0]), 3), "R2w =", round(fe.r2_within, 3))  # ≈1.5
+```
+
+`cov_type` 支持 `"nonrobust"` 与 `"HC0"`–`"HC3"`（异方差稳健，HC1 为 HC0 的自由度缩放，HC2/HC3 用杠杆值修正）；`iv_2sls` 默认 `robust=True`，工具数不足时抛 `ValidationError`（不可识别）；`panel_fe` 可传 `time=` 加入时间固定效应，自由度扣除实体个数。公式求值在受限内建白名单下进行（不含 `__import__`/`eval`/`exec`），结果含 NaN（如对负数取对数）时抛 `ValidationError`。**注意：因果推断的前沿方法（异质性稳健 DID、合成控制增强等）本包未覆盖，需 R/Stata 或 rpy2。**
+
+## 23. structbio — 结构生物学（0.8.0 新增）
+
+`parse_pdb` 按 PDB 列格式解析 ATOM/HETATM 记录（多 MODEL 文件取第一帧）；`Trajectory` 解析多 MODEL 轨迹并做 RMSD / 回旋半径序列分析。
+
+```python
+import numpy as np
+import pylab_science as pl
+
+pdb_text = """
+ATOM      1  N   ALA A   1       1.000   1.000   1.000  1.00 20.00           N
+ATOM      2  CA  ALA A   1       1.500   1.000   1.000  1.00 20.00           C
+ATOM      3  CA  GLY A   2       4.000   1.000   1.000  1.00 22.00           C
+ATOM      4  CA  SER A   3       7.000   1.000   1.000  1.00 24.00           C
+ATOM      5  CA  LYS B   4       7.000   5.000   1.000  1.00 26.00           C
+HETATM    6  O   HOH A  99      10.000  10.000  10.000  1.00 30.00           O
+END
+"""
+st = pl.structbio.parse_pdb(pdb_text)                        # 也接受文件路径
+print(len(st), len(st.residues()))                           # 6 原子、5 残基（含 HOH）
+ca = st.select(name="CA")                                    # 按原子名选择
+print(st.ca_coords().shape)                                  # (4, 3) Cα 坐标
+print(f"{st.distance(0, 1):.3f}")                            # 0.500 Å
+print(len(st.contacts(cutoff=4.5, chains=("A", "B"))))       # 链间界面接触对
+
+# 轨迹分析：多 MODEL 帧的 RMSD 与回旋半径序列
+rng = np.random.default_rng(4)
+base = rng.normal(0, 1, (10, 3))
+traj = pl.structbio.Trajectory([base,
+                                base + rng.normal(0, 0.05, (10, 3)),
+                                base + rng.normal(0, 0.20, (10, 3))])
+print(np.round(traj.rmsd_series(), 4))                       # [0. 0.0615 0.3674] 首帧参考
+print(np.round(traj.radius_of_gyration_series(), 4))         # 各帧回旋半径
+rmsd2 = traj.rmsd_series(reference="average")                # 平均构象参考
+sub = traj.rmsd_series(selection=[0, 2, 4])                  # 原子子集
+
+# 刚体叠合：返回 (rmsd, 旋转矩阵, 平移向量)
+r, rot, trans = pl.structbio.superpose_rmsd(base, base @ np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]]).T + 2.0)
+print(f"{r:.2e}")                                            # 1.07e-15（刚体变换 RMSD = 0）
+```
+
+`parse_pdb` 无原子记录或坐标非法抛 `ValidationError`；选择无匹配时给出完整条件摘要的错误；`Trajectory` 各帧原子数必须一致。`superpose_rmsd` 内部复用 `structure.geometry.kabsch_align`（Kabsch 算法 + 手性修正），返回的平移已含质心修正，可直接用 `P @ rot.T + trans` 复现叠合。
+
+## 24. sysbio — 系统生物学（0.8.0 新增）
+
+`MetabolicModel` 用化学计量矩阵 S（行 = 代谢物，列 = 反应）描述代谢网络；`fba` 在稳态约束 S·v = 0 与通量界内最大化目标反应（HiGHS 线性规划）。
+
+```python
+import pylab_science as pl
+
+model = pl.sysbio.MetabolicModel(
+    ["A", "B", "X"],                                         # 代谢物
+    {"EX_A": {"stoich": {"A": -1}, "lb": -10, "ub": 0},      # 底物摄取（负通量 = 摄取）
+     "v1": {"stoich": {"A": -1, "B": 1}},                    # A → B
+     "BIOMASS": {"stoich": {"B": -1, "X": 1}},               # B → 生物质 X
+     "EX_X": {"stoich": {"X": -1}, "lb": 0}})                # 产物分泌
+
+sol = pl.sysbio.fba(model, "BIOMASS")                        # 最大化生长
+print(sol.objective_value)                                   # 10.0（受 EX_A 下界限制）
+print(sol.flux_table())                                      # {反应名: 通量}
+print(sol.flux("v1"), sol.flux("EX_A"))                      # 10.0 -10.0
+print(sol.active_reactions)                                  # 通量非零的反应
+
+ko = pl.sysbio.knockout(model, "v1", "BIOMASS")              # 敲除 v1
+print(ko.objective_value)                                    # 0.0（致死表型）
+
+fv = pl.sysbio.flux_variability(model, "BIOMASS", fraction=0.9)   # 90% 最优生长约束下的通量范围
+print({k: (round(lo, 2), round(hi, 2)) for k, (lo, hi) in fv.items()})
+```
+
+反应定义中底物系数为负、产物为正；`lb`/`ub` 缺省为 0/1000（cobrapy 惯例）。LP 不可行（强制失衡）抛 `ConvergenceError`；`with_bounds` 返回修改界后的新模型（原模型不可变）。`flux_variability` 的 `fraction` 必须在 (0, 1] 内，`direction="min"` 时阈值语义为目标通量 ≤ optimum + (1−fraction)·|optimum|。
+
+## 25. 综合案例：乙酸乙酯皂化反应
 
 ```python
 import pylab_science as pl
