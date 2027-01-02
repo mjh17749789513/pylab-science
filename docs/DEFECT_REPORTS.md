@@ -75,6 +75,14 @@
 |---|---------|---------|------|
 | 1 | Demo 的 Robertson 体系「明明有守恒量 A+B+C（三行 Σν 全为零）」，0.6.8 却返回 `conserved_quantities=[]`、`drift=0.00`，疑似 0.6.8 SVD 阈值在含非线性反应体系上漏检 | **漏检不成立，判据不实**：Demo 脚本 `r1={"B": -2, "C": 1, ...}` 列和 `Σν=-1`，`r2={"B": -1, "A": 1, "C": -1}` 列和 `Σν=-1`，`r3={"A": -1, "B": 1}` 列和 `0`；计量矩阵 3×3 满秩（det=-2），左零空间为空，**不存在任何线性守恒量**。实测 `A+B+C` 沿轨迹从 1.0 降至 0.377349，非守恒量。当 `r1` 改为 `{"B": -1, "C": 1}`、`r2` 改为 `{"B": -1, "A": 1}` + `order={"B": 1, "C": 1}`（C 催化）时，三列和全零，0.6.8 精确消元立即给出 `[{'A': 1.0, 'B': 1.0, 'C': 1.0}]`，漂移 `4.44e-16`。500 例随机列和为零矩阵属性测试 0 漏检 | 不修改守恒量算法（无需回归 SVD）；新增「Σν 列和为零 → 总摩尔守恒量必被检出」与「空守恒集显式提示」回归（5 项，测试 212→217）；`message` 在无守恒量时显式说明「无计量线性守恒量（漂移检查不适用）」，避免 `drift=0.00` 被误读为保险生效；Demo 改用经典 Robertson 守恒表达并附两种计量口径对照 |
 
+## 0.7.0 报告（3 项：热化学单位、cg 谎报收敛、ode.solve 形状）— 已随 0.7.0 核实并处理
+
+| # | 报告内容 | 核实结论 | 处理 |
+|---|---------|---------|------|
+| 1 | `reaction_thermochemistry` 单位标错（P1，静默错）：`delta_H`/`delta_G` 实际返回 J/mol 但按 kJ/mol 使用 | **原实现单位正确，报告属使用/文档歧义**：`ReactionResult` 字段注释与 `API_REFERENCE.md` 原就写明 J/mol；实测甲烷燃烧 `delta_H=-802300.0 J/mol`、`delta_S=-5.08 J/(mol·K)`、`log10_K=140.29` 自洽，用户 demo 手动 `/1000` 打印才是 kJ。不改变 SI 契约 | 新增 `delta_H_kJ` / `delta_G_kJ` 便捷属性；docstring、API 参考表与教程加粗写明 J/mol 契约；`demo_chem_db.py` 改用新属性；`test_contracts_070.py` 回归 |
+| 2 | `cg` 对奇异 / 非正定矩阵谎报收敛（P0，静默错）：`converged=True, iterations=0, residual=1.2e-09` | **属实且范围更广**：`diag(-1,1,1,1,1)`、`[[2,1],[1,-1]]`（不定）、对称奇异矩阵、奇异不相容系统均谎报收敛；根因是 SciPy `cg` 的 `info` 仅报迭代次数、非正定不报错，旧封装又写死 `iterations` 并把 `info==0` 当收敛 | `linalg/sparse.py` 重写：`cg` 改为自带实现（对称性入口校验抛 `ValidationError`、`pᵀAp ≤ 0` 抛 `ConvergenceError`、真实残差复核、真实迭代计数、多右端项拦截）；`gmres`/`bicgstab` 回调计数 + 真实残差复核；新增 `test_iterative_guards_070.py` 9 项，修正 `test_linalg_sparse.py` 非对称期望异常类型 |
+| 3 | `ode.solve` 的 `y` 形状 `(nvar, ntime)` 与 scipy 相反 | **报告不成立，文档需加粗**：pylab `y` 形状 `(n_states, n_points)` 与 `scipy.integrate.solve_ivp` 一致（同为状态维在前），与 `odeint` 相反；用户混淆了 `solve_ivp` 与 `odeint` | 不加转置；在 `ODEResult` / `solve` docstring 与 API 参考中加粗提醒并给 `y[:, -1]` / `y[i, :]` 正确写法；修正旧 doctest 两处期望值；`test_contracts_070.py` 与 `solve_ivp` 对照回归 |
+
 ## 处理原则沉淀
 
 1. 报告的定性结论与定量数字需分别核实——0.6.1 Issue 1/2、0.6.3 #D、0.6.4 #1/#2 的定量部分均有不实，但定性缺陷多为真。

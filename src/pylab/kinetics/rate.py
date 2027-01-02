@@ -89,8 +89,8 @@ def half_life(c0, k, order: float = 1.0) -> float:  # 计算半衰期
     此时 ``c0`` 可传 ``None``：``half_life(None, k)``。
     零级与二级及以上反应的半衰期依赖初始浓度，必须给出 ``c0``。
 
-    >>> half_life(None, 1.209e-4)    # ¹⁴C 一级衰变，约 5730 a
-    5734.6...
+    >>> round(half_life(None, 1.209e-4), 1)    # ¹⁴C 一级衰变，ln2/k ≈ 5733.2 a
+    5733.2
     """  # 函数文档字符串
     kv = require_positive(k, "k")  # 校验速率常数
     n = float(order)  # 转换级数

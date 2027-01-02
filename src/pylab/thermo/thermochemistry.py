@@ -16,14 +16,31 @@ __all__ = [  # 声明公开导出列表
 
 @dataclass(frozen=True)  # 定义不可变反应结果类
 class ReactionResult:  # 反应热力学结果
-    """反应焓、熵、吉布斯自由能、平衡常数（线性域与对数域）与自发性判据。"""  # 类文档字符串
+    """反应焓、熵、吉布斯自由能、平衡常数（线性域与对数域）与自发性判据。
 
-    delta_H: float  # 反应焓，单位 J/mol
+    单位契约（SI，**不是** kJ/mol）：
+      * ``delta_H`` 与 ``delta_G`` 单位为 **J/mol**，例如甲烷燃烧为 −802300 J/mol；
+      * ``delta_S`` 单位为 J/(mol·K)；
+      * ``K`` 无量纲，``log10_K`` 为常用对数，``spontaneous`` 表示 ΔG < 0；
+      * 需要 kJ/mol 时使用便捷属性 ``delta_H_kJ`` / ``delta_G_kJ``（或自行除以 1000）。
+    """  # 类文档字符串
+
+    delta_H: float  # 反应焓，单位 J/mol（SI）
     delta_S: float  # 反应熵，单位 J/(mol·K)
-    delta_G: float  # 反应吉布斯自由能，单位 J/mol
+    delta_G: float  # 反应吉布斯自由能，单位 J/mol（SI）
     K: float  # 标准平衡常数，无量纲；超出线性域时为 inf 或 0.0
     log10_K: float  # 平衡常数的常用对数，任何量级下均精确
     spontaneous: bool  # 标准状态下是否自发
+
+    @property  # 便捷属性：反应焓换算为 kJ/mol
+    def delta_H_kJ(self) -> float:  # 返回 kJ/mol 单位的反应焓
+        """反应焓，单位 kJ/mol（= delta_H / 1000）。"""  # 属性文档字符串
+        return float(self.delta_H) / 1000.0  # 由 J/mol 换算为 kJ/mol
+
+    @property  # 便捷属性：反应吉布斯自由能换算为 kJ/mol
+    def delta_G_kJ(self) -> float:  # 返回 kJ/mol 单位的反应吉布斯自由能
+        """反应吉布斯自由能，单位 kJ/mol（= delta_G / 1000）。"""  # 属性文档字符串
+        return float(self.delta_G) / 1000.0  # 由 J/mol 换算为 kJ/mol
 
 
 def gibbs_energy(H, S, T):  # 计算吉布斯自由能
@@ -77,8 +94,17 @@ def equilibrium_constant_from_gibbs(delta_G, T):  # 由吉布斯自由能求平�
 def reaction_thermochemistry(stoich, T=298.15, *, Hf=None, S=None):  # 计算反应热力学量
     """由化学计量字典与热化学表求 ΔH、ΔS、ΔG、K、log10K 与自发性。
 
+    **单位契约**：内置 ``STANDARD_THERMO`` 表以 kJ/mol 存储生成焓，但本函数返回的
+    ``delta_H`` 与 ``delta_G`` 一律为 **J/mol**（已乘 1000 换算到 SI），与
+    ``gibbs_energy``、``equilibrium_constant_from_gibbs`` 的入参口径一致；
+    需要 kJ/mol 时请用 ``result.delta_H_kJ`` / ``result.delta_G_kJ``。
+
     平衡常数在对数域计算：|ΔG| 超出线性浮点域（燃烧类反应可达 log10K≈10²~10³）时，
     ``K`` 记为 ``inf`` 或 ``0.0``，``log10_K`` 始终给出精确值，ΔH/ΔS/ΔG 不受影响。
+
+    >>> r = reaction_thermochemistry({"CH4(g)": -1, "O2(g)": -2, "CO2(g)": 1, "H2O(g)": 2})
+    >>> round(r.delta_H_kJ, 1), round(r.delta_G_kJ, 1)    # 单位 kJ/mol
+    (-802.3, -800.8)
     """  # 函数文档字符串
     if not isinstance(stoich, dict) or not stoich:  # 检查计量字典非空
         raise ValidationError("stoich 必须为非空字典")  # 抛出参数异常

@@ -1,8 +1,8 @@
 # API 参考手册
 
-> 项目：`pylab-science` 0.6.9 ｜ 作者：莫谨豪 ｜ 许可证：MIT
+> 项目：`pylab-science` 0.7.0 ｜ 作者：莫谨豪 ｜ 许可证：MIT
 
-本文列出全部 14 个子包的公开 API 签名、参数语义、返回值与异常。除非特别说明：
+本文列出全部 19 个子包（含 0.7.0 新增的 `special`、`optimize`、`pde` 与 `core.uncertainty`）的公开 API 签名、参数语义、返回值与异常。除非特别说明：
 
 - 纯数值输入按 SI 单位解释（温度 `K`、压强 `Pa`、体积 `m^3`、能量 `J`、浓度 `mol/L`）；
 - 传入 `Quantity` 时自动执行量纲校验与单位换算；
@@ -14,7 +14,7 @@
 import pylab_science as pl
 ```
 
-`__all__`：`__version__`、`adapters`、`cli`、`compat`、`core`、`data`、`io`、`kinetics`、`linalg`、`plotting`、`signal`、`spectroscopy`、`structure`、`thermo`、`PylabError`、`ValidationError`、`DimensionalityError`、`BackendNotFoundError`、`ConvergenceError`、`DataNotFoundError`、`Quantity`、`set_option`、`option_context`。
+`__all__`：`__version__`、`adapters`、`calculus`、`cli`、`compat`、`core`、`data`、`io`、`kinetics`、`linalg`、`ode`、`optimize`、`pde`、`plotting`、`research`、`signal`、`special`、`spectroscopy`、`structure`、`thermo`、`PylabError`、`ValidationError`、`DimensionalityError`、`BackendNotFoundError`、`ConvergenceError`、`DataNotFoundError`、`Quantity`、`Uncertainty`、`set_option`、`option_context`、`exp_uncertainty`、`log_uncertainty`。
 
 ---
 
@@ -109,6 +109,23 @@ import pylab_science as pl
 | `require_backend` | `require_backend(name: str, *, feature=None)` | 要求 `auto_backend=True` 并返回模块 |
 | `available_backends` | `available_backends()` | `dict[str, BackendStatus]` |
 
+### 1.7 不确定度传播（`core.uncertainty`）
+
+带单位的数值 ± 标准不确定度，一阶高斯传播；顶层导出 `pl.Uncertainty`、`pl.exp_uncertainty`、`pl.log_uncertainty`。
+
+| API | 签名 | 返回 / 说明 |
+| --- | --- | --- |
+| `Uncertainty` | `Uncertainty(value, sigma=0.0, unit="1")` | 不可变 dataclass（frozen）；校验 `value`/`sigma` 有限、`sigma ≥ 0`、单位存在（未知单位抛 `DimensionalityError`） |
+| 属性 | `.value`、`.sigma`、`.unit`、`.dim`、`.relative` | `.relative = sigma / abs(value)`；零中心值且 `sigma > 0` 时为 `inf` |
+| `.to(unit)` | `u.to(unit)` | 线性换算，`sigma` 同比例缩放；温度偏移不改变 `sigma` |
+| `.sqrt()` | `u.sqrt()` | 仅允许无量纲且 `value > 0`，`sqrt(value) ± sigma/(2·sqrt(value))` |
+| `+`、`-` | 同量纲 | `sigma = hypot(sigma1, sigma2)`；量纲不符抛 `DimensionalityError` |
+| `*`、`/`、`**` | 乘法 / 除法 / 整数次幂 | 一阶偏导合成；`** n` 为 `|n|·value^(n-1)·sigma`；`n` 须为整数 |
+| `-u`、`+u`、`abs(u)`、`float(u)`、`format(u, spec)`、`str(u)` | — | 取负 / 取正 / 绝对值 / 中心值转 float / 格式化输出（如 `"5.000e+00 ± 2.915e-01 m/s"`） |
+| 与 `Quantity` / 纯数值互操作 | 标量 `Quantity` 视为零不确定度；纯数值按无量纲 | 量纲不符抛 `DimensionalityError` |
+| `exp_uncertainty` | `exp_uncertainty(u: Uncertainty) -> Uncertainty` | 要求无量纲；`exp(value) ± exp(value)·sigma`（相对不确定度不变） |
+| `log_uncertainty` | `log_uncertainty(u: Uncertainty) -> Uncertainty` | 要求无量纲且 `value > 0`；`ln(value) ± sigma/|value|` |
+
 ---
 
 ## 2. `thermo` — 热力学与物性
@@ -134,7 +151,20 @@ import pylab_science as pl
 | `reaction_thermochemistry` | `reaction_thermochemistry(stoich, T=298.15, *, Hf=None, S=None)` | `ReactionResult` | `DataNotFoundError`、`ValidationError` |
 | `clausius_clapeyron` | `clausius_clapeyron(P1, P2, T1, T2)` | 相变焓 `J/mol`（两点法，无插值参数） | `ValidationError`（`T1 == T2` 等） |
 
-`ReactionResult` 字段：`delta_H`（J/mol）、`delta_S`（J/(mol·K)）、`delta_G`（J/mol）、`K`（无量纲）、`spontaneous`（bool，`delta_G < 0`）。
+`ReactionResult` 字段：
+
+| 字段 | 单位 | 说明 |
+| --- | --- | --- |
+| `delta_H` | **J/mol**（SI） | 标准反应焓；不是 kJ/mol |
+| `delta_G` | **J/mol**（SI） | 标准反应 Gibbs 能；不是 kJ/mol |
+| `delta_S` | J/(mol·K) | 标准反应熵 |
+| `K` | 无量纲 | 平衡常数（由 `delta_G` 与 `T` 推出） |
+| `log10_K` | 无量纲 | `log10(K)` |
+| `spontaneous` | bool | `delta_G < 0` |
+| `delta_H_kJ` | kJ/mol | 便捷属性，`delta_H / 1000`（0.7.0 新增） |
+| `delta_G_kJ` | kJ/mol | 便捷属性，`delta_G / 1000`（0.7.0 新增） |
+
+> **单位契约**：`delta_H` / `delta_G` 为 SI 的 J/mol，而内置 `STANDARD_THERMO` 表以 kJ/mol 存储生成焓、`reaction_thermochemistry` 内部乘 1000 换算。打印报告用 `res.delta_H_kJ` / `res.delta_G_kJ` 即可避免手写 `/1000` 的漏除；`equilibrium_constant_from_gibbs` 接收的 `delta_G` 同样为 J/mol。
 
 ### 2.3 相平衡（`thermo.phase`）
 
@@ -508,7 +538,8 @@ mat.oxidation_number({"Na": 1, "H": 1, "C": 1, "O": 3}, "C",
 | `to_sparse` / `to_dense` | `to_sparse(A, *, fmt="csr")` / `to_dense(A)` | 稀疏矩阵 / `ndarray` | 稠密↔稀疏互转；输入含 NaN/Inf 抛 `ValidationError` |
 | `nnz` | `nnz(A)` | `int` | 显式存储的非零元个数 |
 | `spsolve` | `spsolve(A, b, *, solver="direct", tol=1e-10, maxiter=None)` | `ndarray` 或 `SparseSolveResult` | 稀疏线性方程组；`solver` 取 `"direct"`（SuperLU，校验相对残差 ≤ 1e-6）、`"cg"`、`"gmres"`、`"bicgstab"`（返回 `SparseSolveResult`，未收敛抛 `ConvergenceError`） |
-| `cg` / `gmres` / `bicgstab` | `cg(A, b, *, tol=1e-10, maxiter=None)` | `SparseSolveResult` | Krylov 子空间迭代法；`cg` 要求对称正定；`tol` 必须在 (0, 1)，`maxiter` 为正整数 |
+| `cg` | `cg(A, b, *, tol=1e-10, maxiter=None)` | `SparseSolveResult` | 0.7.0 起为库内自带共轭梯度实现：入口校验对称性（`max|A−Aᵀ| > 1e-10·max|A|` 抛 `ValidationError`）；迭代中 `pᵀAp ≤ 0` 抛 `ConvergenceError`；以真实残差 `‖b−Ax‖₂ ≤ tol·‖b‖₂` 判收敛；`iterations` / `residual` 为真实值；零右端项直接返回零解；多右端项抛 `ValidationError` |
+| `gmres` / `bicgstab` | `gmres(A, b, *, tol=1e-10, maxiter=None)` | `SparseSolveResult` | SciPy Krylov 封装；以回调统计真实迭代次数；收敛需 `info == 0` 且真实残差 `≤ tol·‖b‖₂·(1+1e-6)`；`tol` 必须在 (0, 1)，`maxiter` 为正整数 |
 | `spmatmul` | `spmatmul(A, B)` | 稀疏矩阵或 `ndarray` | 稀疏×稀疏返回 CSR 稀疏矩阵，稀疏×稠密返回 `ndarray`；内维不匹配抛 `ValidationError` |
 
 稀疏模块结果数据类：`SparseSolveResult(solution, iterations, residual, converged)`。
@@ -584,7 +615,9 @@ back = pl.signal.irfft(spec, n=n)                        # 逆变换复原
 | `euler` | `euler(f, t_span, y0, n_steps)` | `ODEResult` | 显式欧拉固定步长积分，`n_steps >= 1` |
 | `rk4` | `rk4(f, t_span, y0, n_steps)` | `ODEResult` | 经典四阶 Runge-Kutta 固定步长积分 |
 
-`ODEResult(t, y, success, message, nfev)` 中 `t` 为 1 维时间数组、`y` 形状为 `(n_species, n_steps)`。
+`ODEResult(t, y, success, message, nfev)` 中 `t` 为 1 维时间数组，**`y` 形状为 `(n_states, n_points)`**（状态维在前）。
+
+> **加粗提醒（0.7.0）**：该形状与 `scipy.integrate.solve_ivp` 一致，与 `scipy.integrate.odeint`（`(n_points, n_states)`）相反。取终值写 `res.y[:, -1]`，取第 `i` 个分量整条轨迹写 `res.y[i, :]`，不要写 `res.y[-1]`。
 
 ---
 
@@ -600,14 +633,69 @@ back = pl.signal.irfft(spec, n=n)                        # 逆变换复原
 | `find_root` | `find_root(f, a, b, *, xtol=2e-12)` | `float` | `scipy.optimize.brentq` 括号求根 |
 | `newton_root` | `newton_root(f, x0, fprime=None, *, tol=1e-10, maxiter=100)` | `float` | Newton 求根，不收敛抛 `ConvergenceError` |
 | `interpolate` | `interpolate(x, y, x_new, method="cubic")` | `ndarray` | `CubicSpline` 或线性插值 |
+| `dblquad` | `dblquad(func, a, b, gfun, hfun, *, epsabs=1e-8, epsrel=1e-8)` | `float` | 二重积分，`func(y, x)`，`x ∈ [a,b]`、`y ∈ [gfun(x), hfun(x)]`；积分限可为常数或回调（0.7.0） |
+| `tplquad` | `tplquad(func, a, b, gfun, hfun, qfun, rfun, *, epsabs=1e-8, epsrel=1e-8)` | `float` | 三重积分，`func(z, y, x)`，`y ∈ [gfun(x), hfun(x)]`、`z ∈ [qfun(x,y), rfun(x,y)]`（0.7.0） |
+| `monte_carlo_integrate` | `monte_carlo_integrate(func, bounds, *, n=100_000, seed=None)` | `MonteCarloResult` | 矩形区域 Monte Carlo 积分；`bounds=[(lo, hi), ...]`（一维可写 `(lo, hi)`）；优先向量化 `func(points)`，失败逐点回退；`error = volume·sqrt(var/n)`；`seed` 固定可复现（0.7.0） |
+| `MonteCarloResult` | `(value, error, n, dim)` | 不可变 dataclass | `n` 必须为 `≥ 2` 的整数，否则 `ValidationError` |
+
+多维积分异常：`epsabs` / `epsrel` 非正或非有限、`bounds` 格式非法 / `hi ≤ lo`、`n < 2` 抛 `ValidationError`；SciPy `IntegrationWarning`（未收敛）或积分结果非有限转抛 `ConvergenceError`。
 
 ---
 
-## 18. 错误码与诊断约定
+## 18. `special` — 特殊函数（0.7.0 新增）
+
+| API | 签名 | 返回 | 定义域 / 校验 |
+| --- | --- | --- | --- |
+| `bessel_j` | `bessel_j(n: int, x)` | `float` 或 `ndarray` | 第一类 Bessel `J_n(x)`；`n` 非负整数 |
+| `bessel_y` | `bessel_y(n: int, x)` | `float` 或 `ndarray` | 第二类 Bessel `Y_n(x)`；`n` 非负整数；要求 `x > 0` |
+| `legendre_p` | `legendre_p(n: int, x, m: int = 0)` | `float` 或 `ndarray` | 连带 Legendre `P_n^m(x)`；`n, m` 非负整数；`m > 0` 时 `m ≤ n` 且 `|x| ≤ 1` |
+| `hermite_h` | `hermite_h(n: int, x)` | `float` 或 `ndarray` | Hermite 多项式（物理学家约定）；`n` 非负整数 |
+| `laguerre_l` | `laguerre_l(n: int, x, alpha: float = 0.0)` | `float` 或 `ndarray` | 广义 Laguerre `L_n^{(α)}(x)`；`n` 非负整数；`alpha > -1` |
+| `gamma` | `gamma(x)` | `float` 或 `ndarray` | Gamma 函数；非正整数极点 / 非有限输入 / 结果溢出抛 `ValidationError` |
+| `beta` | `beta(a: float, b: float) -> float` | `float` | Beta 函数；要求 `a > 0, b > 0` |
+| `erf` / `erfc` | `erf(x)` / `erfc(x)` | `float` 或 `ndarray` | 误差函数 / 互补误差函数；输入有限 |
+
+全部委托 `scipy.special`，标量输入返回 Python `float`，数组输入返回 `ndarray`；定义域或阶数非法统一抛 `ValidationError`。
 
 ---
 
-## 16. 错误码与诊断约定
+## 19. `optimize` — 最优化与拟合（0.7.0 新增）
+
+| API | 签名 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| `minimize` | `minimize(fun, x0, *, method="bfgs", jac=None, tol=1e-8, maxiter=None)` | `OptimizeResult` | `method` 取 `"bfgs"`、`"nelder-mead"`（别名 `"simplex"`）；BFGS 因机器精度报 precision loss 且返回点梯度无穷范数 `≤ max(10·tol, 1e-12)·max(1, |fun|)` 视为收敛；未收敛抛 `ConvergenceError` |
+| `curve_fit` | `curve_fit(f, xdata, ydata, p0=None, *, sigma=None, maxfev=None)` | `CurveFitResult` | 非线性最小二乘（`absolute_sigma=False` 口径）；`p0=None` 按函数签名推断参数个数；参数数 > 数据点数抛 `ValidationError`；协方差非有限抛 `ConvergenceError` |
+| `leastsq` | `leastsq(func, x0, *, jac=None, tol=1e-8, maxiter=None)` | `OptimizeResult` | 残差向量平方和最小化；`fun = 0.5·Σr²`，`residual` 为残差向量；`jac=None` 时使用 SciPy 默认 2-point 差分 |
+
+结果类（均不可变、`__slots__`）：
+
+- `OptimizeResult(x, fun, success, message, nit, nfev, jac=None, residual=None)`。
+- `CurveFitResult(params, cov, stderr, residuals, r2, success, message, nfev)`，支持 `params, cov = curve_fit(...)` 序列解包；`r2 = 1 − ss_res / ss_tot`。
+
+---
+
+## 20. `pde` — 一维偏微分方程有限差分（0.7.0 新增）
+
+| API | 签名 | 返回 | 说明 |
+| --- | --- | --- | --- |
+| `heat_equation` | `heat_equation(u0, x, t_span, alpha, *, n_t=100, bc_left=None, bc_right=None, method="crank-nicolson")` | `PDEResult` | `∂u/∂t = α ∂²u/∂x²`；`method` 取 `"crank-nicolson"`（简写 `"cn"`，无条件稳定）或 `"explicit"`（要求 `α·dt/dx² ≤ 0.5`，否则 `ValidationError`） |
+| `wave_equation` | `wave_equation(u0, v0, x, t_span, c, *, n_t=100, bc_left=None, bc_right=None, method="explicit")` | `PDEResult` | `∂²u/∂t² = c² ∂²u/∂x²`；`method` 取 `"explicit"`（蛙跳，要求 `c·dt/dx ≤ 1`）或 `"crank-nicolson"`；首层 Taylor 展开 `u¹ = u⁰ + dt·v⁰ + ½·ν²·L u⁰` |
+
+边界条件 `bc_left` / `bc_right` 语法：
+
+| 写法 | 含义 |
+| --- | --- |
+| `None` | 齐次 Dirichlet `u = 0` |
+| `c`（常数） | 常数 Dirichlet `u = c` |
+| `f(t)`（回调） | 时变 Dirichlet `u = f(t)` |
+| `("dirichlet", c_or_f)` | 显式 Dirichlet |
+| `("neumann", c_or_f)` | Neumann `∂u/∂x = g(t)`（虚节点消元，保持二阶精度） |
+
+`PDEResult(x, t, u, method, message)`：`x` 长度 `n_x`，`t` 长度 `n_t + 1`，`u` 形状 `(n_t + 1, n_x)` 且 `u[n, j] = u(x[j], t[n])`。空间网格必须均匀递增；`u0` / `v0` 与 `x` 等长；反向时间区间、`alpha ≤ 0`、`c ≤ 0`、`n_t < 1`、`n_x < 3` 均抛 `ValidationError`。
+
+---
+
+## 21. 错误码与诊断约定
 
 本库不使用数字错误码，而通过异常类型 + 消息文本表达错误语义。典型消息格式：
 

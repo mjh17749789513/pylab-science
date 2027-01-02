@@ -84,8 +84,8 @@ def test_sparse_iterative_solvers():  # 测试 cg/gmres/bicgstab 迭代法
         assert result.solution == pytest.approx(x_direct, abs=1e-7)  # 与直接法一致
         assert result.residual < 1e-6 * np.linalg.norm(b)  # 残差足够小
     bad = pl.linalg.sparse_matrix([1.0, 2.0, 3.0], [0, 0, 1], [0, 1, 0], (2, 2))  # 非对称矩阵
-    with pytest.raises(ConvergenceError):  # cg 要求对称正定
-        assert pl.linalg.cg(bad, [1.0, 1.0], tol=1e-12, maxiter=1)  # 不收敛抛异常
+    with pytest.raises(ValidationError):  # cg 入口即拦截非对称矩阵
+        pl.linalg.cg(bad, [1.0, 1.0], tol=1e-12, maxiter=1)  # 非对称不满足 cg 前提
     with pytest.raises(ValidationError):  # 非法容差
         pl.linalg.gmres(A, b, tol=0.0)  # tol 必须在 (0, 1)
     with pytest.raises(ValidationError):  # 非法迭代次数

@@ -13,10 +13,16 @@ __all__ = ["ODEResult", "solve", "euler", "rk4"]  # 公开导出列表
 
 @dataclass(frozen=True)  # 定义不可变求解结果
 class ODEResult:  # 常微分方程求解结果
-    """ODE 数值解：时间网格 t 与状态序列 y（形状 (n_states, n_points)）。"""  # 类文档字符串
+    """ODE 数值解：时间网格 ``t`` 与状态数组 ``y``。
 
-    t: np.ndarray  # 时间网格（升序一维数组）
-    y: np.ndarray  # 状态数组，第 i 行为第 i 个状态分量
+    **形状约定（重要）**：``y`` 的形状是 ``(n_states, n_points)``，即第 i 行为第 i 个
+    状态分量、第 j 列为第 j 个时间点，与 ``scipy.integrate.solve_ivp(...).y`` 一致；
+    初学者常误记为 ``(n_points, n_states)``（那是 ``scipy.integrate.odeint`` 的转置约定）。
+    因此取终值应写 ``y[:, -1]``，取第 0 个分量全程应写 ``y[0, :]``，不要写 ``y[-1, 0]``。
+    """  # 类文档字符串
+
+    t: np.ndarray  # 时间网格（升序一维数组，形状 (n_points,)）
+    y: np.ndarray  # 状态数组，形状 (n_states, n_points)，与 solve_ivp 相同
     success: bool  # 是否求解成功
     message: str  # 求解器状态消息
     nfev: int  # 右端函数调用次数
@@ -64,9 +70,16 @@ def solve(f, t_span, y0, method: str = "rk45", *, t_eval=None, rtol: float = 1e-
     ``"dop853"``、``"radau"``、``"bdf"``、``"lsoda"``。刚性方程建议
     ``"radau"`` / ``"bdf"`` / ``"lsoda"``。
 
+    **返回形状（务必留意）**：``r.y`` 为 ``(n_states, n_points)``，与
+    ``scipy.integrate.solve_ivp`` 完全一致，而与 ``scipy.integrate.odeint`` 的
+    ``(n_points, n_states)`` 相反。取某时刻全体状态用 ``r.y[:, k]``，
+    取某状态全程用 ``r.y[i, :]``；照 odeint 习惯写 ``r.y[k, :]`` 不会报错但取错行。
+
     >>> r = solve(lambda t, y: -0.5 * y, (0.0, 2.0), 1.0, t_eval=[0.5, 1.0])
-    >>> r.y[0, -1]                    # 解析解 exp(-1.0) ≈ 0.3679
-    0.367...
+    >>> r.y.shape                     # (n_states, n_points) = (1, 2)
+    (1, 2)
+    >>> round(float(r.y[0, -1]), 4)   # 解析解 exp(-0.5) ≈ 0.6065
+    0.6065
     """  # 函数文档字符串
     methods = {"rk45", "rk23", "dop853", "radau", "bdf", "lsoda"}  # 支持的方法集合
     if not isinstance(method, str) or method.lower() not in methods:  # 校验方法名（大小写不敏感）
@@ -108,7 +121,7 @@ def euler(f, t_span, y0, n_steps: int) -> ODEResult:  # 显式欧拉法
     """显式欧拉法（一阶精度，O(h)）：y_{n+1} = y_n + h·f(t_n, y_n)。
 
     >>> r = euler(lambda t, y: y, (0.0, 1.0), 1.0, 10000)
-    >>> abs(r.y[0, -1] - math.e) < 2e-3    # 误差 O(h) ≈ e·h
+    >>> bool(abs(r.y[0, -1] - np.e) < 2e-3)    # 误差 O(h) ≈ e·h
     True
     """  # 函数文档字符串
 

@@ -2,6 +2,25 @@
 
 发布日期：2027-01-02 ｜ 许可证：MIT（版权持有人：莫谨豪）｜ Python ≥ 3.10 ｜ 核心依赖：NumPy / SciPy / Matplotlib
 
+## 0.7.0 — 数值方法五大模块、迭代求解器重写与契约澄清（2027-01-02）
+
+**新增模块（16 → 19）**
+- `special`：Bessel J/Y、连带 Legendre、Hermite、广义 Laguerre、Gamma / Beta、erf / erfc，统一阶数与定义域校验，标量返回 float / 数组返回 ndarray
+- `optimize`：`minimize`（BFGS / Nelder-Mead）、`curve_fit`（参数自动推断、`sigma` 加权、支持 `params, cov` 解包）、`leastsq`；`OptimizeResult` / `CurveFitResult`
+- `pde`：一维热传导与波动方程，显式 + Crank-Nicolson；边界条件 `None` / 常数 / `f(t)` / `("dirichlet", …)` / `("neumann", …)`；`PDEResult.u` 形状 `(n_t + 1, n_x)`
+- `calculus` 扩展：`dblquad`、`tplquad`、`monte_carlo_integrate`（`MonteCarloResult(value, error, n, dim)`，固定 seed 可复现）
+- `core.uncertainty`：`Uncertainty(value, sigma, unit)` 一阶高斯传播、`exp_uncertainty` / `log_uncertainty`、与 `Quantity` 互操作；顶层导出 `pl.Uncertainty`
+
+**修复与核实（0.6.9 缺陷报告 3 项）**
+- **P0 `cg` 谎报收敛（属实，已重写）**：`diag(-1,1,1,1,1)`、不定、奇异不相容系统原本返回 `converged=True, iterations=0`。`linalg.cg` 改为自带共轭梯度：非对称入口抛 `ValidationError`、`pᵀAp ≤ 0` 抛 `ConvergenceError`、真实残差复核、真实迭代计数；`gmres` / `bicgstab` 回调统计迭代并用真实残差复核
+- **P1 热化学单位（原实现正确，文档与便利性补强）**：`ReactionResult.delta_H` / `delta_G` 为 SI 的 J/mol（字段注释与 API 参考原已写明）；新增 `delta_H_kJ` / `delta_G_kJ` 便捷属性，文档加粗单位契约
+- **`ode.solve` 的 `y` 形状（实测与 `solve_ivp` 一致，文档加粗）**：`(n_states, n_points)`；取终值写 `y[:, -1]`、取分量写 `y[i, :]`，与 `odeint` 相反
+
+**测试与文档**
+- 新增 6 个测试文件 38 项（迭代守卫 9、special 5、optimize 7、pde 7、积分/不确定度 6、契约 4），全量 **261** 项全部通过；新增 doctest 全部通过
+- 新增 `examples/advanced_numerics_demo.py`（2×3 图版 `outputs/advanced_numerics_demo.png`）；归档 `examples/demo_chem_db.py`、`examples/demo_physics_math.py`
+- `README.md`、`USER_GUIDE.md`（19 模块，新增 §1.7 / §4.1 / §17–§19）、`API_REFERENCE.md`（新增 §1.7、§18–§20，修正错误码章节编号）、`DEMOS.md`、`INDEX.md`、`ARCHITECTURE.md`、`CHANGELOG.md`、`DEFECT_REPORTS.md` 同步 0.7.0
+
 ## 0.6.9 — 文档规范化、Demo 统一化与空守恒集诊断（2027-01-02）
 
 **核实与改进**

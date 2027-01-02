@@ -2,6 +2,28 @@
 
 本项目遵循 [语义化版本 2.0.0](https://semver.org/lang/zh-CN/)。
 
+## [0.7.0] - 2027-01-02
+
+### 新增（数值方法五大模块，模块数 16 → 19）
+
+- **`special` 特殊函数**：`bessel_j`、`bessel_y`、`legendre_p`（含连带 `m`）、`hermite_h`、`laguerre_l`（广义 `alpha`）、`gamma`、`beta`、`erf`、`erfc`；委托 `scipy.special`，统一阶数与定义域校验（`Y_n` 要求 `x > 0`、`P_n^m` 要求 `m ≤ n` 且 `|x| ≤ 1`、`L_n^{(α)}` 要求 `α > -1`、`gamma` 拦截非正整数极点与溢出）；标量返回 `float`、数组返回 `ndarray`。
+- **`optimize` 最优化与拟合**：`minimize(fun, x0, *, method="bfgs"|"nelder-mead"|"simplex", jac=None, tol=1e-8, maxiter=None)`、`curve_fit(f, xdata, ydata, p0=None, *, sigma=None, maxfev=None)`、`leastsq(func, x0, ...)`；结果类 `OptimizeResult` 与 `CurveFitResult`（不可变、`__slots__`，后者支持 `params, cov` 解包，`r2 = 1 − ss_res/ss_tot`）；BFGS 遇 SciPy `precision loss` 且返回点梯度已达 `max(10·tol, 1e-12)·max(1, |fun|)` 时判为收敛，其余未收敛抛 `ConvergenceError`。
+- **`pde` 有限差分**：`heat_equation` 与 `wave_equation`，格式 `crank-nicolson`（`cn`）与 `explicit`；边界条件 `None` / 常数 / `f(t)` 回调 / `("dirichlet", …)` / `("neumann", …)`（虚节点消元）；显式越稳定界（`α·dt/dx² > 0.5`、`c·dt/dx > 1`）入口抛 `ValidationError`；三对角由 `solve_banded` 求解，`PDEResult.u` 形状 `(n_t + 1, n_x)`。热传导正弦模态与波动解析解误差均为 1e-5 量级。
+- **多维积分**：`calculus.dblquad` / `tplquad`（`func(y, x)` / `func(z, y, x)`，积分限常数或回调）与 `monte_carlo_integrate`（优先向量化采样、`MonteCarloResult(value, error, n, dim)`、`error = volume·sqrt(var/n)`、固定 `seed` 复现）；`IntegrationWarning` / 非有限结果转 `ConvergenceError`。
+- **`core.uncertainty` 不确定度传播**：不可变 `Uncertainty(value, sigma=0.0, unit="1")`（frozen dataclass），一阶高斯传播（加减 `hypot`、乘除偏导合成、整数次幂、`sqrt`、`to` 线性换算）、`exp_uncertainty` / `log_uncertainty`、与标量 `Quantity` 互操作；顶层导出 `pl.Uncertainty`、`pl.exp_uncertainty`、`pl.log_uncertainty`。
+
+### 修复（0.6.9 缺陷报告核实后的处理）
+
+- **P0 `cg` 对奇异 / 非正定矩阵谎报收敛 — 属实，已重写**：实测 `diag(-1,1,1,1,1)`、`[[2,1],[1,-1]]`、奇异不相容与对称奇异矩阵均返回 `converged=True, iterations=0, residual≈1e-9`；根因是 SciPy `cg` 的 `info` 只报迭代次数、不校验矩阵性质，而旧 `_iterative_solve` 把 `info=0` 当收敛并把迭代次数写死。0.7.0 `linalg.cg` 改为自带共轭梯度：入口校验对称性（`max|A−Aᵀ| > 1e-10·max|A|` 抛 `ValidationError`）、迭代中 `pᵀAp ≤ 0` 抛 `ConvergenceError`、收敛以真实残差 `‖b−Ax‖₂ ≤ tol·‖b‖₂` 复核、`iterations` 为真实迭代数、零右端项短路、多右端项 `ValidationError`；`gmres` / `bicgstab` 用回调统计真实迭代数并复核真实残差。`linalg/sparse.py` 迭代求解器整体重构。
+- **P1 `reaction_thermochemistry` 单位契约 — 原实现正确，文档与便利性补强**：`delta_H` / `delta_G` 本就按 SI 的 J/mol 返回（字段注释与 API 参考第 137 行原已写明），甲烷燃烧 `delta_H=-802300 J/mol`、`delta_S=-5.08 J/(mol·K)`、`log10_K=140.29` 自洽；用户 demo 手动 `/1000` 打印才是 kJ。0.7.0 新增 `delta_H_kJ` / `delta_G_kJ` 便捷属性，并在 docstring、API 参考、教程中加粗写明单位契约。
+- **`ode.solve` 的 `y` 形状 — 实测与 `solve_ivp` 一致，文档加粗**：`ODEResult.y` 形状为 `(n_states, n_points)`，与 `scipy.integrate.odeint` 的 `(n_points, n_states)` 相反；在 `ODEResult` / `solve` docstring 与 API 参考中加粗提醒取终值写 `y[:, -1]`、取分量写 `y[i, :]`，并修正旧 doctest 两处期望值。
+
+### 测试与文档
+
+- 新增 6 个测试文件共 38 项：`test_iterative_guards_070.py`（9 项，cg 对称性 / 正定性 / 奇异 / 迭代计数 / 多右端项）、`test_special_070.py`（5 项）、`test_optimize_070.py`（7 项）、`test_pde_070.py`（7 项）、`test_integral_uncertainty_070.py`（6 项）、`test_contracts_070.py`（4 项）；全量 **261** 项全部通过。
+- 新增 Demo：`examples/advanced_numerics_demo.py`（2×3 图版导出 `outputs/advanced_numerics_demo.png`）；归档 `examples/demo_chem_db.py`、`examples/demo_physics_math.py`（来自用户附件，规范化路径、单位与 mathtext 字体）。
+- 文档同步 0.7.0：`README.md`、`docs/USER_GUIDE.md`（19 模块，新增 §1.7 不确定度、§4.1 多维积分、§17–§19 special/optimize/pde）、`docs/API_REFERENCE.md`（新增 §1.7、§18–§20，修正重复的错误码章节编号为 §21，补充 ODE 形状与热化学单位契约）、`docs/DEMOS.md`、`docs/INDEX.md`、`docs/ARCHITECTURE.md`、`docs/CHANGELOG.md`、`docs/DEFECT_REPORTS.md`、发布树 `RELEASE_NOTES.md`、`CITATION.cff`、`pyproject.toml`。
+
 ## [0.6.9] - 2027-01-02
 
 ### 修复（空守恒集诊断）与文档规范化

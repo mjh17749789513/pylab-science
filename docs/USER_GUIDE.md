@@ -1,8 +1,8 @@
 # pylab-science 规范化教程
 
-> 作者：莫谨豪 ｜ 版本：0.6.9 ｜ 许可证：MIT ｜ 配套示例：[`examples/pylab_demo.py`](../examples/pylab_demo.py) 与 [`docs/DEMOS.md`](DEMOS.md)
+> 作者：莫谨豪 ｜ 版本：0.7.0 ｜ 许可证：MIT ｜ 配套示例：[`examples/pylab_demo.py`](../examples/pylab_demo.py) 与 [`docs/DEMOS.md`](DEMOS.md)
 
-本教程按 `pylab-science` 的 16 个模块逐节展开，覆盖全部公开 API 与核心契约。所有示例统一使用 `import pylab_science as pl`（库的实现包为 `pylab`，兼容入口为 `pylib`）。涉及 `research` 专题模型的案例统一归入 [Demo 演示](DEMOS.md)，本教程仅说明其调用入口。
+本教程按 `pylab-science` 的 19 个模块逐节展开，覆盖全部公开 API 与核心契约。所有示例统一使用 `import pylab_science as pl`（库的实现包为 `pylab`，兼容入口为 `pylib`）。涉及 `research` 专题模型的案例统一归入 [Demo 演示](DEMOS.md)，本教程仅说明其调用入口。0.7.0 新增的 `special`（特殊函数）、`optimize`（最优化与拟合）、`pde`（偏微分方程有限差分）以及 `core.uncertainty`（不确定度传播）、`calculus` 多维积分见 §1.7、§4.2、§17–§19。
 
 ## 目录
 
@@ -22,7 +22,10 @@
 14. [research — 专题研究入口](#14-research--专题研究入口)
 15. [compat — 兼容层](#15-compat--兼容层)
 16. [cli — 命令行入口](#16-cli--命令行入口)
-17. [综合案例：乙酸乙酯皂化反应](#17-综合案例乙酸乙酯皂化反应)
+17. [special — 特殊函数](#17-special--特殊函数)
+18. [optimize — 最优化与拟合](#18-optimize--最优化与拟合)
+19. [pde — 偏微分方程有限差分](#19-pde--偏微分方程有限差分)
+20. [综合案例：乙酸乙酯皂化反应](#20-综合案例乙酸乙酯皂化反应)
 
 ---
 
@@ -95,6 +98,31 @@ for name, status in pl.core.available_backends().items():
 pl.core.register_backend("my_backend", "my_pkg", "chem", ("elements",), loader=lambda: __import__("my_pkg"))
 ```
 
+### 1.7 不确定度传播（`core.uncertainty`）
+
+`Uncertainty(value, sigma=0.0, unit="1")` 表示「带单位的数值 ± 标准不确定度」，为不可变对象（frozen dataclass），与 `Quantity` / `pint` 层天然契合，顶层导出为 `pl.Uncertainty`、`pl.exp_uncertainty`、`pl.log_uncertainty`。
+
+- 属性：`value`、`sigma`、`unit`、`dim`（量纲向量）、`relative`（`sigma / |value|`；零中心值且 `sigma > 0` 时为 `inf`）。
+- 方法：`to(unit)` 按线性比例换算不确定度（温度偏移不改变 `sigma`）；`sqrt()` 仅对无量纲且中心值 `> 0` 的量给出 `sqrt(value) ± sigma / (2*sqrt(value))`。
+- 传播规则（一阶高斯传播）：加减 `sigma = hypot(s1, s2)`（要求同量纲）；乘除按乘积 / 商的一阶偏导合成；支持整数次幂、取负、`abs`、`float()`、`format()`、`str()`。
+- 互操作：标量 `Quantity` 可视为零不确定度参与运算；与纯数值运算按无量纲处理；量纲不匹配抛 `DimensionalityError`。
+- `exp_uncertainty(u)` = `exp(value)`，`sigma = exp(value) * sigma`（要求无量纲）；`log_uncertainty(u)` = `ln(value)`，`sigma = sigma / |value|`（要求无量纲且 `value > 0`）。
+- 校验：非有限 `value` / `sigma`、`sigma < 0`、未知单位、量纲不符分别抛 `ValidationError` / `DimensionalityError`。
+
+```python
+import pylab_science as pl
+
+v = pl.Uncertainty(10.0, 0.3, "m") / pl.Uncertainty(2.0, 0.1, "s")
+print(v, f"{v.relative:.2%}")                                  # 5 ± 0.291548 m/s  5.83%
+print(pl.Uncertainty(1.0, 0.01, "km").to("m"))                # 1000 ± 10 m
+print(pl.Uncertainty(25.0, 0.2, "degC").to("K"))              # 298.15 ± 0.2 K（sigma 不随零点偏移）
+print((pl.Uncertainty(2.0, 0.1, "m")) ** 3)                   # 8 ± 1.2 (m)^3
+print(pl.Quantity(3.0, "m") + pl.Uncertainty(1.0, 0.1, "m"))   # 4 ± 0.1 m
+print(pl.Uncertainty(4.0, 0.2).sqrt())                        # 2 ± 0.05（仅无量纲）
+print(pl.exp_uncertainty(pl.Uncertainty(0.693, 0.01)))        # 1.99971 ± 0.0199971
+print(pl.log_uncertainty(pl.Uncertainty(10.0, 0.3)))          # 2.30259 ± 0.03
+```
+
 ---
 
 ## 2. linalg — 线性代数
@@ -149,6 +177,15 @@ print(pl.linalg.spmatmul(S, S).shape)
 
 奇异矩阵求解抛 `ConvergenceError`，维度不符与非有限值抛 `ValidationError`。
 
+**0.7.0 迭代求解器契约**：
+
+- `cg(A, b, *, tol=1e-10, maxiter=None)` 采用库内自带实现（不再直接透传 SciPy `cg` 的 `info`）：
+  - 入口校验对称性：`max|A − Aᵀ| > 1e-10·max|A|` 直接抛 `ValidationError`；
+  - 迭代中检测 `pᵀAp ≤ 0`：非正定或数值崩溃抛 `ConvergenceError`（附带迭代次数与真实残差）；
+  - 收敛判据为真实残差 `‖b − Ax‖₂ ≤ tol·‖b‖₂`（递推残差达标后仍复核真实残差）；
+  - `iterations` 为真实迭代次数，`residual` 为真实残差；`b` 为零向量时直接返回零解；多右端项抛 `ValidationError`。
+- `gmres` / `bicgstab` 封装 SciPy，用回调统计真实迭代次数；收敛需 `info == 0` 且真实残差 `≤ tol·‖b‖₂·(1+1e-6)`。
+
 ---
 
 ## 3. ode — 通用微分方程
@@ -166,11 +203,13 @@ print(pl.ode.euler(f, (0.0, 5.0), [1.0], 500).y[-1, 0])
 print(pl.ode.rk4(f, (0.0, 5.0), [1.0], 50).y[-1, 0])
 ```
 
+> **形状约定（0.7.0 加粗提醒）**：`ODEResult.y` 的形状为 `(n_states, n_points)`，与 `scipy.integrate.solve_ivp` 一致，与 `scipy.integrate.odeint` 相反。取终值写 `res.y[:, -1]`，取第 `i` 个分量的整条轨迹写 `res.y[i, :]`；上例 `res.y[-1, 0]` 只是单状态单点的巧合可读写法，多状态体系请用前者。
+
 ---
 
 ## 4. calculus — 数值微积分
 
-`derivative`、`second_derivative`、`gradient`、`integrate`、`integrate_values`、`find_root`、`newton_root`、`interpolate`。
+`derivative`、`second_derivative`、`gradient`、`integrate`、`integrate_values`、`dblquad`、`tplquad`、`monte_carlo_integrate`、`find_root`、`newton_root`、`interpolate`。
 
 ```python
 import numpy as np
@@ -188,6 +227,24 @@ print(pl.calculus.interpolate(x, np.sin(x), [np.pi/4]))      # 三次样条插�
 ```
 
 `integrate` 支持 `method='simpson' | 'trapezoid'`，`interpolate` 支持 `method='cubic' | 'linear'`。
+
+### 4.1 多维积分与 Monte Carlo（0.7.0 新增）
+
+- `dblquad(func, a, b, gfun, hfun, *, epsabs=1e-8, epsrel=1e-8) -> float`：`x ∈ [a, b]`，`y ∈ [gfun(x), hfun(x)]`，被积函数签名为 `func(y, x)`（与 SciPy 一致）；积分限可为常数或回调。
+- `tplquad(func, a, b, gfun, hfun, qfun, rfun, *, epsabs=1e-8, epsrel=1e-8) -> float`：`x ∈ [a, b]`，`y ∈ [gfun(x), hfun(x)]`，`z ∈ [qfun(x, y), rfun(x, y)]`，被积函数签名为 `func(z, y, x)`。
+- `monte_carlo_integrate(func, bounds, *, n=100_000, seed=None) -> MonteCarloResult(value, error, n, dim)`：`bounds` 为 `[(lo, hi), ...]`（一维可简写 `(lo, hi)`）；优先以向量化方式调用 `func(points)`（形状 `(k, dim)`），失败则逐点回退；`error = volume · sqrt(var / n)`（样本标准误）；固定 `seed` 可复现。`n` 必须为 `≥ 2` 的整数，否则抛 `ValidationError`。
+- 数值警告（`IntegrationWarning`）、非有限积分结果统一转成 `ConvergenceError`；`epsabs` / `epsrel` 非法（非正或非有限）抛 `ValidationError`。
+
+```python
+import numpy as np
+import pylab_science as pl
+
+print(pl.calculus.dblquad(lambda y, x: x * y, 0, 1, 0, 1))                    # ≈ 0.25
+print(pl.calculus.dblquad(lambda y, x: x * y, 0, 1, lambda x: 0, lambda x: x))  # 0.125（变上限）
+print(pl.calculus.tplquad(lambda z, y, x: 1.0, 0, 1, 0, 1, 0, 1))             # 1.0
+mc = pl.calculus.monte_carlo_integrate(lambda p: np.sin(p[0]), [(0.0, np.pi)], n=20000, seed=0)
+print(mc.value, mc.error, mc.dim)                                             # ≈ 2.0078  0.00685  1
+```
 
 ---
 
@@ -531,7 +588,104 @@ pylib-check version     # 与 pylab-check 完全一致
 
 ---
 
-## 17. 综合案例：乙酸乙酯皂化反应
+## 17. special — 特殊函数（0.7.0 新增）
+
+`bessel_j(n, x)`、`bessel_y(n, x)`、`legendre_p(n, x, m=0)`、`hermite_h(n, x)`、`laguerre_l(n, x, alpha=0.0)`、`gamma(x)`、`beta(a, b)`、`erf(x)`、`erfc(x)`。全部委托 `scipy.special`，并在入口统一做定义域与参数校验：标量输入返回 `float`，数组输入返回 `ndarray`。
+
+| 函数 | 数学定义 | 额外契约 / 异常 |
+| --- | --- | --- |
+| `bessel_j(n, x)` | 第一类 Bessel 函数 `J_n(x)` | `n` 为非负整数，否则 `ValidationError` |
+| `bessel_y(n, x)` | 第二类 Bessel 函数 `Y_n(x)` | `n` 非负整数；要求 `x > 0`，否则 `ValidationError` |
+| `legendre_p(n, x, m=0)` | 连带 Legendre 函数 `P_n^m(x)` | `n, m` 非负整数；`m > 0` 时要求 `m ≤ n` 且 `|x| ≤ 1` |
+| `hermite_h(n, x)` | Hermite 多项式（物理学家约定） | `n` 非负整数 |
+| `laguerre_l(n, x, alpha=0.0)` | 广义 Laguerre 多项式 `L_n^{(α)}(x)` | `n` 非负整数；`alpha > -1` |
+| `gamma(x)` | Gamma 函数 | 非正整数极点、`±inf`、NaN 抛 `ValidationError`；结果溢出抛 `ValidationError` |
+| `beta(a, b)` | Beta 函数 `B(a, b) = Γ(a)Γ(b)/Γ(a+b)` | 要求 `a > 0, b > 0` |
+| `erf(x)` / `erfc(x)` | 误差函数 / 互补误差函数 | 输入有限，否则 `ValidationError` |
+
+```python
+import numpy as np
+import pylab_science as pl
+
+print(pl.special.bessel_j(0, 1.0), pl.special.bessel_y(0, 1.0))   # 0.76519769  0.08825696
+print(pl.special.legendre_p(2, 0.5), pl.special.legendre_p(1, np.array([-1.0, 0.0, 1.0])))
+print(pl.special.hermite_h(3, 1.0), pl.special.laguerre_l(2, 1.0))  # -4.0  -0.5
+print(pl.special.gamma(0.5), pl.special.beta(2, 3))                 # 1.77245385  0.08333333
+print(pl.special.erf(1.0), pl.special.erfc(1.0))                    # 0.84270079  0.15729921
+pl.special.bessel_y(0, -1.0)   # ValidationError: x 必须 > 0
+pl.special.gamma(-2.0)         # ValidationError: 非正整数极点
+```
+
+---
+
+## 18. optimize — 最优化与拟合（0.7.0 新增）
+
+- `minimize(fun, x0, *, method="bfgs", jac=None, tol=1e-8, maxiter=None) -> OptimizeResult`：`method` 支持 `"bfgs"`、`"nelder-mead"`（别名 `"simplex"`）；`jac` 可显式给出梯度。BFGS 因机器精度报 `precision loss` 时，若返回点梯度无穷范数 `≤ max(10·tol, 1e-12)·max(1, |fun|)` 视为收敛；其余未收敛情形抛 `ConvergenceError`。
+- `curve_fit(f, xdata, ydata, p0=None, *, sigma=None, maxfev=None) -> CurveFitResult`：基于 SciPy `curve_fit`（`absolute_sigma=False` 口径）做非线性最小二乘；`p0=None` 时用函数签名推断参数个数（默认全 1 初值）；参数个数多于数据点数抛 `ValidationError`；协方差非有限（参数不可辨识）抛 `ConvergenceError`；支持 `params, cov = curve_fit(...)` 解包。
+- `leastsq(func, x0, *, jac=None, tol=1e-8, maxiter=None) -> OptimizeResult`：最小化残差平方和 `0.5·Σrᵢ²`；`fun` 为 cost 口径，`residual` 保存残差向量。
+
+```python
+import numpy as np
+import pylab_science as pl
+
+res = pl.optimize.minimize(lambda v: (v[0] - 1) ** 2 + (v[1] + 2) ** 2, [0.0, 0.0])
+print(res.x, res.fun, res.success, res.nit)                       # ≈ [1, -2]  ~0  True
+
+xs = np.linspace(0.0, 4.0, 9)
+ys = 2.0 * np.exp(-0.5 * xs) + 0.02 * np.array([1, -1, 1, 1, -1, 1, -1, -1, 1])
+fit = pl.optimize.curve_fit(lambda x, a, k: a * np.exp(-k * x), xs, ys)
+print(fit.params, fit.stderr, fit.r2)                             # [2.01159 0.50275] [0.01809 0.00802] 0.9988
+params, cov = fit                                                # 支持序列解包
+
+ls = pl.optimize.leastsq(lambda v: [v[0] - 1.0, 2 * v[1] - 4.0], [0.0, 0.0])
+print(ls.x, ls.fun, ls.success)                                   # ≈ [1, 2]  ~0  True
+```
+
+结果对象（不可变，`__slots__`）：
+
+- `OptimizeResult(x, fun, success, message, nit, nfev, jac=None, residual=None)`
+- `CurveFitResult(params, cov, stderr, residuals, r2, success, message, nfev)`：`r2 = 1 − ss_res / ss_tot`。
+
+---
+
+## 19. pde — 偏微分方程有限差分（0.7.0 新增）
+
+一维热传导方程 `∂u/∂t = α ∂²u/∂x²` 与波动方程 `∂²u/∂t² = c² ∂²u/∂x²` 的有限差分求解器，空间网格要求均匀递增。
+
+- `heat_equation(u0, x, t_span, alpha, *, n_t=100, bc_left=None, bc_right=None, method="crank-nicolson") -> PDEResult`：`method` 支持 `"crank-nicolson"`（简写 `"cn"`，无条件稳定）与 `"explicit"`（要求 `r = α·dt/dx² ≤ 0.5`，否则 `ValidationError`）。
+- `wave_equation(u0, v0, x, t_span, c, *, n_t=100, bc_left=None, bc_right=None, method="explicit") -> PDEResult`：`method` 支持 `"explicit"`（蛙跳格式，要求 Courant 数 `c·dt/dx ≤ 1`）与 `"crank-nicolson"`；首层由 Taylor 展开 `u¹ = u⁰ + dt·v⁰ + ½·ν²·L u⁰` 生成。
+- 边界条件 `bc_left` / `bc_right` 统一写法：
+  - `None` → 齐次 Dirichlet `u = 0`；
+  - 常数 → 常数 Dirichlet；
+  - 回调 `f(t)` → 时变 Dirichlet；
+  - `("dirichlet", 值或回调)` → 显式 Dirichlet；
+  - `("neumann", 值或回调)` → Neumann `∂u/∂x = g(t)`（内部用虚节点消元，保持二阶精度）。
+- 返回 `PDEResult(x, t, u, method, message)`，其中 `u` 形状为 `(n_t + 1, n_x)`，`u[n, j] = u(x[j], t[n])`；取末时刻写 `res.u[-1, :]`。三对角方程组由 `scipy.linalg.solve_banded` 求解。
+
+```python
+import numpy as np
+import pylab_science as pl
+
+x = np.linspace(0.0, np.pi, 21)
+heat = pl.pde.heat_equation(np.sin(x), x, (0.0, 0.1), alpha=0.1, n_t=20)
+print(heat.u.shape, heat.method, heat.u[-1, 10])       # (21, 21) crank-nicolson 0.99007017...
+print(np.exp(-0.1 * 0.1) * np.sin(np.pi * 0.5))        # 解析解 0.99005002...（误差 ~2e-5）
+
+x2 = np.linspace(0.0, 1.0, 21)
+steady = pl.pde.heat_equation(np.zeros_like(x2), x2, (0.0, 0.1), 0.1,
+                              n_t=20, bc_left=lambda t: 1.0, bc_right=0.0)
+print(steady.u[-1, 0], steady.u[-1, -1])               # 1.0 0.0（时变 Dirichlet 边界生效）
+
+wave = pl.pde.wave_equation(np.sin(np.pi * x2), np.zeros_like(x2), x2, (0.0, 0.2), c=1.0,
+                            n_t=40, method="crank-nicolson")
+print(wave.u[-1, 10])                                  # ≈ 0.8094（解析解 sin(π/2)·cos(0.2π) ≈ 0.8090）
+```
+
+边界语法示例：`bc_left=("neumann", 0.0)`（绝热 / 自由端）、`bc_right=("dirichlet", lambda t: np.sin(t))`（周期驱动）。输入校验：非均匀或递减的空间网格、`u0` / `v0` 与 `x` 不等长、反向时间区间、`alpha ≤ 0`、`c ≤ 0`、`n_t < 1`、网格过小（`n_x < 3`）均抛 `ValidationError`。
+
+---
+
+## 20. 综合案例：乙酸乙酯皂化反应
 
 ```python
 import pylab_science as pl

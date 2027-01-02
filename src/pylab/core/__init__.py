@@ -8,6 +8,7 @@ from .exceptions import (  # 导入分级异常类
 )  # 导入结束
 from .registry import available_backends, get_backend, is_available, register_backend, require_backend  # 导入后端注册表接口
 from .units import Quantity, convert, dimensionality, to_si_value, unit_registry, use_pint  # 导入单位系统接口
+from .uncertainty import Uncertainty, exp_uncertainty, log_uncertainty  # 导入不确定度传播接口
 from .validate import as_array, as_float, require_nonnegative, require_positive, require_temperature  # 导入输入校验接口
 
 __all__ = [  # 声明核心层公开导出列表
@@ -16,6 +17,7 @@ __all__ = [  # 声明核心层公开导出列表
     "PylabError", "ValidationError", "DimensionalityError", "BackendNotFoundError",  # 异常类
     "ConvergenceError", "DataNotFoundError",  # 收敛与数据异常
     "Quantity", "convert", "dimensionality", "to_si_value", "unit_registry", "use_pint",  # 单位系统
+    "Uncertainty", "exp_uncertainty", "log_uncertainty",  # 不确定度传播
     "as_array", "as_float", "require_positive", "require_nonnegative", "require_temperature",  # 校验函数
     "available_backends", "is_available", "get_backend", "require_backend", "register_backend",  # 后端注册
 ]  # 导出列表结束

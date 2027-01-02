@@ -8,15 +8,15 @@
 | --- | --- |
 | 分发名称 | `pylab-science` |
 | 规范导入名 | `pylab_science`（兼容别名 `pylib`，无历史冲突环境亦可直接 `import pylab`） |
-| 当前版本 | `0.6.9` |
-| Demo 演示 | `examples/pylab_demo.py`（四段式快速上手）；`examples/h2o_study.py` 等专项案例归档于 [Demo 演示](docs/DEMOS.md) |
+| 当前版本 | `0.7.0` |
+| Demo 演示 | `examples/pylab_demo.py`（四段式快速上手）、`examples/advanced_numerics_demo.py`（0.7.0 数值进阶）；`examples/h2o_study.py` 等专项案例归档于 [Demo 演示](docs/DEMOS.md) |
 | 作者 / 维护者 | **莫谨豪** |
 | 许可证 | [MIT License](LICENSE) |
 | Python 版本 | `>= 3.10` |
 | 必需依赖 | `numpy>=1.24`、`scipy>=1.10`、`matplotlib>=3.7` |
 | 命令行工具 | `pylab-check`、`pylib-check` |
 
-**许可证**：[MIT](LICENSE) ｜ **Python**：3.10+ ｜ **逐行注释覆盖率**：100% ｜ **测试**：217 passed
+**许可证**：[MIT](LICENSE) ｜ **Python**：3.10+ ｜ **逐行注释覆盖率**：100% ｜ **测试**：261 passed
 
 ---
 
@@ -195,7 +195,35 @@ ax = pl.plotting.plot_spectrum(spec, peak_labels=True)
 pl.plotting.save_figure(ax, "spectrum.png", dpi=300)
 ```
 
-完整可运行示例见 [`examples/demo.py`](examples/demo.py)。
+### 7. 数值进阶（0.7.0 新增）
+
+```python
+import numpy as np
+import pylab_science as pl
+
+# 特殊函数
+print(f"{pl.special.bessel_j(0, 1.0):.8f}", f"{pl.special.gamma(0.5):.8f}")  # 0.76519769 1.77245385
+
+# 最优化与拟合
+fit = pl.optimize.curve_fit(lambda x, a, k: a * np.exp(-k * x),
+                            [0.0, 1.0, 2.0, 3.0],
+                            [2.0, 2.0 * np.exp(-0.5), 2.0 * np.exp(-1.0), 2.0 * np.exp(-1.5)])
+print(fit.params, fit.stderr, fit.r2)                          # [2. 0.5] [0. 0.] 1.0
+
+# 一维热传导（Crank-Nicolson）
+x = np.linspace(0.0, np.pi, 21)
+sol = pl.pde.heat_equation(np.sin(x), x, (0.0, 0.1), alpha=0.1, n_t=20)
+print(sol.u.shape, sol.u[-1, 10])                              # (21, 21) 0.99007017...
+
+# 多维积分
+print(pl.calculus.dblquad(lambda y, x: x * y, 0, 1, 0, 1))     # 0.25
+
+# 不确定度传播
+v = pl.Uncertainty(10.0, 0.3, "m") / pl.Uncertainty(2.0, 0.1, "s")
+print(v, f"{v.relative:.2%}")                                  # 5 ± 0.291548 m/s 5.83%
+```
+
+完整可运行示例见 [`examples/demo.py`](examples/demo.py) 与 [`examples/advanced_numerics_demo.py`](examples/advanced_numerics_demo.py)。
 
 ## Demo 演示
 
@@ -215,9 +243,17 @@ python examples/pylab_demo.py
 
 原「专项研究」案例（H₂O 相平衡与权威数据验证、乙醇 / KCl / MnO₂ 多物质验证）作为 Demo 案例保留在 `examples/` 中，对应报告归档于 `docs/demos/`。完整运行方式与产物说明见 [`docs/DEMOS.md`](docs/DEMOS.md)。
 
+0.7.0 新增三套专题 Demo，分别侧重化学数据库、物理数学基础与 0.7.0 数值方法：
+
+| Demo 脚本 | 覆盖模块 | 实测要点 |
+| --- | --- | --- |
+| [`examples/demo_chem_db.py`](examples/demo_chem_db.py) | `thermo`、`spectroscopy`、`data` | 苯 / 甲苯 Antoine 沸点（80.7 / 111.4 °C）；甲烷燃烧热力学 `delta_H_kJ`（298.15 K：−802.30 kJ/mol，`log10_K`=140.29）；乙醇红外三峰 3350 / 2960 / 1100 cm⁻¹ 与参考表一致，拟合 R²=0.98703 |
+| [`examples/demo_physics_math.py`](examples/demo_physics_math.py) | `linalg`、`ode`、`calculus`、`signal`、`pde` 前置 | 离散拉普拉斯本征谱、阻尼谐振子、Planck 黑体 Wien 峰 0.5011 μm、稀疏 CG 收敛 iters=17 误差 2.75e-10、SG 去噪 MAE 改善约 1.4× |
+| [`examples/advanced_numerics_demo.py`](examples/advanced_numerics_demo.py) | `special`、`optimize`、`pde`、`calculus`、`core.uncertainty` | Bessel / Legendre 曲线；指数衰减 `curve_fit`（a=1.98581±0.01105，b=1.49298±0.01257，R²=0.998467）+ BFGS 极小化；热传导 CN 误差 2.133e-05；波动显式 4.115e-05 / CN 8.739e-05；`dblquad`=0.125、`tplquad`=1.0、Monte Carlo 估计 0.334006±0.001316；速度 `0.5±0.0134629 m/s`（相对 2.69%） |
+
 ## 教程与模块覆盖
 
-规范化教程 [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) 按 16 个模块逐节覆盖全部公开 API：`core`（基础设施）、`linalg`（稠密 / 稀疏 / 迭代）、`ode`、`calculus`、`signal`（FFT / 功率谱 / 降噪）、`structure`、`thermo`、`kinetics`、`spectroscopy`、`data`、`io`、`plotting`、`adapters`、`research`、`compat`、`cli`。
+规范化教程 [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) 按 19 个模块逐节覆盖全部公开 API：`core`（基础设施与不确定度传播）、`linalg`（稠密 / 稀疏 / 迭代）、`ode`、`calculus`（含多维积分与 Monte Carlo）、`signal`（FFT / 功率谱 / 降噪）、`structure`、`thermo`、`kinetics`、`spectroscopy`、`data`、`io`、`plotting`、`adapters`、`research`、`special`（特殊函数）、`optimize`（最小化与曲线拟合）、`pde`（一维热传导 / 波动有限差分）、`compat`、`cli`。
 
 ---
 
@@ -225,14 +261,17 @@ python examples/pylab_demo.py
 
 | 子包 | 主要能力 | 代表 API |
 | --- | --- | --- |
-| `core` | 物理常数、单位与量纲、配置、后端注册表、分级异常 | `Quantity`、`convert`、`set_option`、`option_context`、`require_backend` |
+| `core` | 物理常数、单位与量纲、配置、后端注册表、分级异常、带单位不确定度传播 | `Quantity`、`Uncertainty`、`exp_uncertainty`、`log_uncertainty`、`convert`、`set_option`、`option_context`、`require_backend` |
 | `thermo` | 理想气体 / 范德华 / Peng-Robinson 状态方程、热化学、相平衡、Antoine 蒸气压、物性估算 | `ideal_gas_pressure`、`peng_robinson_pressure`、`reaction_thermochemistry`、`antoine_vapor_pressure`、`boiling_point_antoine` |
 | `structure` | 元素与分子式解析（含括号）、键长 / 键角 / 二面角、质心、回转半径、Kabsch 对齐、RMSD | `Formula`、`molecular_weight`、`distance`、`dihedral`、`kabsch_align`、`rmsd` |
 | `spectroscopy` | `Spectrum` 预处理与峰检测、高斯 / 洛伦兹 / Voigt 线型、红外与核磁模拟、Beer-Lambert、多峰拟合 | `Spectrum.find_peaks`、`voigt`、`simulate_ir_peaks`、`nmr_multiplet`、`fit_peaks` |
 | `kinetics` | Arrhenius 方程、积分速率律、半衰期、多反应 ODE 反应器、化学平衡、酸碱滴定曲线 | `arrhenius_rate`、`arrhenius_fit`、`integrated_rate_law`、`solve_reactor`、`solve_equilibrium`、`titration_curve` |
-| `linalg` | 稠密 / 稀疏 / 迭代线性代数：方程组、分解、最小二乘、Kronecker 与叉积、稀疏直接法与 CG/BICGSTAB/GMRES | `solve`、`inv`、`det`、`eig`、`eigh`、`svd`、`qr`、`cholesky`、`lstsq`、`kron`、`cross`、`trace`、`matrix_power`、`sparse_matrix`、`spsolve`、`cg` |
-| `ode` | 通用 ODE 求解与固定步长积分器 | `solve`、`euler`、`rk4`、`ODEResult` |
-| `calculus` | 数值微分、积分、求根与插值 | `derivative`、`second_derivative`、`gradient`、`integrate`、`integrate_values`、`find_root`、`newton_root`、`interpolate` |
+| `linalg` | 稠密 / 稀疏 / 迭代线性代数：方程组、分解、最小二乘、Kronecker 与叉积、稀疏直接法与 CG（含对称性 / 正定性守门与真实残差复核）/ BICGSTAB / GMRES | `solve`、`inv`、`det`、`eig`、`eigh`、`svd`、`qr`、`cholesky`、`lstsq`、`kron`、`cross`、`trace`、`matrix_power`、`sparse_matrix`、`spsolve`、`cg` |
+| `ode` | 通用 ODE 求解与固定步长积分器；`ODEResult.y` 形状 `(n_states, n_points)` | `solve`、`euler`、`rk4`、`ODEResult` |
+| `calculus` | 数值微分、一维 / 二重 / 三重积分、Monte Carlo 积分、求根与插值 | `derivative`、`second_derivative`、`gradient`、`integrate`、`integrate_values`、`dblquad`、`tplquad`、`monte_carlo_integrate`、`find_root`、`newton_root`、`interpolate` |
+| `special` | 特殊函数：Bessel J/Y、Legendre、Hermite、Laguerre、Gamma / Beta、误差函数 | `bessel_j`、`bessel_y`、`legendre_p`、`hermite_h`、`laguerre_l`、`gamma`、`beta`、`erf`、`erfc` |
+| `optimize` | 数值最优化与实验数据拟合：Nelder-Mead / BFGS、非线性最小二乘、残差最小化 | `minimize`、`curve_fit`、`leastsq`、`OptimizeResult`、`CurveFitResult` |
+| `pde` | 一维热传导与波动方程有限差分（显式 + Crank-Nicolson），回调边界条件 | `heat_equation`、`wave_equation`、`PDEResult` |
 | `signal` | FFT / IFFT、实序列与二维变换、频率轴、单边功率谱、降噪滤波 | `fft`、`ifft`、`rfft`、`irfft`、`fft2`、`fftfreq`、`rfftfreq`、`fftshift`、`power_spectrum`、`next_fast_len`、`moving_average`、`savgol_denoise`、`median_filter`、`lowpass_filter` |
 | `adapters` | 外部库适配器与能力发现，内置回退实现；已安装后端走真实调用 | `PeriodicTableAdapter`、`ThermoPropertyAdapter`、`SmilesAdapter`、`ASEAdapter`、`CanteraAdapter` |
 | `plotting` | 出版级样式、谱图 / 动力学 / 滴定 / 相曲线 / 反应能量图、图像导出 | `set_style`、`plot_spectrum`、`plot_titration`、`save_figure` |
@@ -299,6 +338,9 @@ pylab-science/
 ├── pyproject.toml          # PEP 621 打包元数据与工具配置
 ├── docs/                   # 完整文档体系
 ├── examples/pylab_demo.py  # 四段式综合演示（动力学+守恒量 / 光谱 / 热力学）
+├── examples/advanced_numerics_demo.py  # 0.7.0 数值进阶演示（特殊函数 / 最优化 / PDE / 积分 / 不确定度）
+├── examples/demo_chem_db.py            # 化学数据库 Demo（蒸气压 / 热化学 / 红外）
+├── examples/demo_physics_math.py       # 物理与数学 Demo（本征谱 / 振动 / Planck / CG / 去噪）
 ├── examples/demo.py        # 全功能冒烟演示脚本
 ├── examples/h2o_study.py   # H₂O 研究 Demo 与图版导出
 ├── examples/h2o_validation.py  # H₂O 权威数据验证 Demo
@@ -310,12 +352,15 @@ pylab-science/
 ├── tests/                  # 全量 pytest 测试程序
 └── src/
     ├── pylab/              # 实现包
-    │   ├── core/           # 常数、单位、校验、配置、注册表、异常
+    │   ├── core/           # 常数、单位、校验、配置、注册表、异常、uncertainty 不确定度传播
     │   ├── thermo/         # 热力学与物性
     │   ├── structure/      # 分子结构与几何
     │   ├── spectroscopy/   # 光谱与波谱
     │   ├── kinetics/       # 动力学与反应
     │   ├── linalg/         # 通用矩阵求解与分解
+    │   ├── special/        # 特殊函数（Bessel / Legendre / Hermite / Laguerre / Gamma / erf）
+    │   ├── optimize/       # 最优化与曲线拟合（minimize / curve_fit / leastsq）
+    │   ├── pde/            # 一维热传导与波动方程有限差分
     │   ├── signal/         # FFT 与频域分析
     │   ├── adapters/       # 可选后端适配器
     │   ├── plotting/       # 绘图与导出
@@ -335,13 +380,16 @@ pylab-science/
 ```bash
 cd pylab-science
 pip install -e '.[dev]'
-pytest -q                                  # 217 个用例，覆盖正常路径与错误抛出
+pytest -q                                  # 261 个用例，覆盖正常路径与错误抛出
 python examples/pylab_demo.py              # 四段式综合演示，导出 outputs/pylab_demo_figure.png
 python examples/demo.py                    # 全功能冒烟，导出 outputs/pylab_demo.png
 python examples/h2o_study.py               # H₂O 研究 Demo
 python examples/h2o_validation.py          # H₂O 权威数据验证 Demo
 python examples/substance_validation.py    # 乙醇 / KCl / MnO2 验证 Demo
 python examples/artifacts_integration.py   # CSV / JSON / Matplotlib 产物集成与整理演示
+python examples/demo_chem_db.py            # 化学数据库 Demo（蒸气压 / 燃烧热力学 / 红外峰识别）
+python examples/demo_physics_math.py       # 物理与数学 Demo（本征谱 / 谐振子 / Planck / CG / 去噪）
+python examples/advanced_numerics_demo.py  # 0.7.0 数值进阶 Demo（特殊函数 / 拟合 / PDE / 积分 / 不确定度）
 pylab-check backends                       # 后端自检
 ```
 

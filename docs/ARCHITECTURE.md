@@ -1,6 +1,6 @@
 # 架构设计说明书
 
-> 项目：`pylab-science` ｜ 作者：莫谨豪 ｜ 版本：0.6.9 ｜ 许可证：MIT
+> 项目：`pylab-science` ｜ 作者：莫谨豪 ｜ 版本：0.7.0 ｜ 许可证：MIT
 
 ## 1. 设计目标与边界
 
@@ -42,7 +42,7 @@
 | --- | --- | --- | --- |
 | L0 | 外部库 | 提供数组、数值算法、绘图与专用物性/化学能力 | 无 |
 | L1 | `core`、`data` | 常数、单位换算与量纲检查、参数校验、配置、后端注册、分级异常、内置参考数据 | L0 必需依赖 |
-| L2 | `thermo`、`structure`、`spectroscopy`、`kinetics`、`linalg`、`signal`、`research` | 四大物理化学域的计算与数据模型、通用稠密线性代数与 FFT 频域分析，以及面向具体物质（H₂O）的专项研究 | L1、L2 其他领域子包、L0 必需依赖 |
+| L2 | `thermo`、`structure`、`spectroscopy`、`kinetics`、`linalg`、`signal`、`ode`、`calculus`、`special`、`optimize`、`pde`、`research` | 四大物理化学域的计算与数据模型、通用稠密 / 稀疏线性代数与 FFT 频域分析、ODE / 数值微积分 / 特殊函数 / 最优化 / 有限差分 PDE 数值方法，以及面向具体物质（H₂O）的专项研究 | L1、L2 其他领域子包、L0 必需依赖 |
 | L3 | `adapters` | 把外部库的异构 API 归一化为 `AdapterResult`，探测能力并按需降级 | L1、L0 |
 | L4 | `__init__`、`plotting`、`io`、`compat`、`cli` | 面向用户的受控入口、可视化、文件交换、迁移兼容与自检命令 | L1–L3、L0 |
 
@@ -59,6 +59,7 @@ src/
 │   │   ├── validate.py          # as_array、as_float、require_positive 等
 │   │   ├── config.py            # PylabConfig、set_option、option_context、register_option
 │   │   ├── registry.py          # BackendSpec、BackendStatus、BACKENDS、惰性加载
+│   │   ├── uncertainty.py       # Uncertainty 带单位不确定度、一阶传播、exp/log
 │   │   └── exceptions.py        # 六级异常层次
 │   ├── data/reference.py        # 元素表、Antoine 系数、标准热化学、红外基团
 │   ├── thermo/                  # gas / thermochemistry / phase / properties
@@ -66,6 +67,11 @@ src/
 │   ├── spectroscopy/            # spectrum / shapes / simulate / fit
 │   ├── kinetics/                # rate / reactor / equilibrium
 │   ├── linalg/                  # matrix（solve/inv/det/eig/svd/qr/lstsq/cholesky）+ sparse（spsolve/cg/gmres/bicgstab）
+│   ├── ode/                     # solve（solve_ivp 封装）、euler、rk4、ODEResult（y 形状 (n_states, n_points)）
+│   ├── calculus/                # 数值微分 / 积分、dblquad / tplquad / monte_carlo_integrate、求根、插值
+│   ├── special/                 # Bessel J/Y、Legendre、Hermite、Laguerre、Gamma/Beta、erf/erfc
+│   ├── optimize/                # minimize（BFGS / Nelder-Mead）、curve_fit、leastsq 与结果类
+│   ├── pde/                     # 一维热传导 / 波动方程显式与 Crank-Nicolson 有限差分
 │   ├── signal/                  # fft（FFT/IFFT/rfft/power_spectrum/频率轴）
 │   ├── adapters/                # base / chemistry / quantum / process
 │   ├── plotting/                # style / plots / export

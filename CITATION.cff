@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "如在研究或教学中使用 pylab-science，请按以下信息引用。"
 title: "pylab-science: Unified Scientific Computing and Physical Chemistry Toolkit"
-version: 0.6.9
+version: 0.7.0
 date-released: 2027-01-01
 license: MIT
 authors:
